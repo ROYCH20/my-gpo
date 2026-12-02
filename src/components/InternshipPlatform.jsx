@@ -3,14 +3,17 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Building2, Search, ChevronDown, X, Layers, Target, Briefcase,
   GraduationCap, FileText, Plus, Edit2, Trash2, Save,
-  User, Shield, Loader2, RefreshCw, Database, AlertTriangle
+  User, Shield, ShieldCheck, Users, LogIn, LogOut, UserPlus,
+  Loader2, RefreshCw, Database, AlertTriangle
 } from 'lucide-react';
 import {
   fetchPractices, createPractice, updatePractice,
   deletePractice, subscribeToPractices
 } from '../services/practiceService';
-
-const ROLE_KEY = 'tusur_user_role';
+import {
+  getSession, onAuthChange, signIn, signUpStudent, signOut,
+  fetchUserRole, fetchAllUsers, setUserRole, createStaffUser
+} from '../services/authService';
 
 const getPreparation = (sheet = '') => {
   if (sheet.startsWith('01')) return 'Инноватика';
@@ -24,6 +27,8 @@ const ALL_PREPARATION = 'Все направления';
 const ALL_GROUP = 'Все группы';
 const ALL_COMPANY = 'Все места практики';
 const ALL_DIRECTION = 'Все направления практики';
+
+const ROLE_LABELS = { student: 'Студент', staff: 'Сотрудник', admin: 'Администратор' };
 
 const sortWithAllFirst = (a, b, allValue) => {
   if (a === allValue) return -1;
@@ -50,10 +55,26 @@ export default function InternshipPlatform() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const [role, setRole] = useState(() => {
-    try { return localStorage.getItem(ROLE_KEY) || 'student'; } catch { return 'student'; }
-  });
+  // === Авторизация ===
+  const [authReady, setAuthReady] = useState(false);
+  const [session, setSession] = useState(null);
+  const [role, setRole] = useState('student');
 
+  const [authMode, setAuthMode] = useState('login');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  // === Админ-панель ===
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [users, setUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [adminError, setAdminError] = useState('');
+  const [newStaffEmail, setNewStaffEmail] = useState('');
+  const [newStaffPassword, setNewStaffPassword] = useState('');
+
+  // === Фильтры ===
   const [selectedPreparation, setSelectedPreparation] = useState(ALL_PREPARATION);
   const [selectedGroup, setSelectedGroup] = useState(ALL_GROUP);
   const [selectedCompany, setSelectedCompany] = useState(ALL_COMPANY);
@@ -64,9 +85,31 @@ export default function InternshipPlatform() {
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
 
-  const isStaff = role === 'staff';
+  const isStaff = role === 'staff' || role === 'admin';
+  const isAdmin = role === 'admin';
 
-  // === Загрузка из Supabase ===
+  // === Сессия и роль ===
+  useEffect(() => {
+    let mounted = true;
+    getSession().then(({ data }) => {
+      if (mounted) setSession(data.session);
+    }).finally(() => {
+      if (mounted) setAuthReady(true);
+    });
+    const unsubscribe = onAuthChange((s) => setSession(s));
+    return () => { mounted = false; unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!session) { setRole('student'); return; }
+    let mounted = true;
+    fetchUserRole(session.user.id)
+      .then(r => { if (mounted) setRole(r); })
+      .catch(() => { if (mounted) setRole('student'); });
+    return () => { mounted = false; };
+  }, [session]);
+
+  // === Данные ===
   const reload = useCallback(async () => {
     try {
       const data = await fetchPractices();
@@ -81,20 +124,96 @@ export default function InternshipPlatform() {
   }, []);
 
   useEffect(() => { reload(); }, [reload]);
-
-  // === Realtime: изменения с других устройств прилетают сами ===
   useEffect(() => subscribeToPractices(reload), [reload]);
 
-  useEffect(() => {
-    try { localStorage.setItem(ROLE_KEY, role); } catch {}
-  }, [role]);
+  // === Auth-обработчики ===
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    if (!authEmail.trim() || !authPassword) {
+      setAuthError('Введите email и пароль.');
+      return;
+    }
+    try {
+      setAuthBusy(true);
+      if (authMode === 'login') {
+        await signIn(authEmail.trim(), authPassword);
+      } else {
+        const s = await signUpStudent(authEmail.trim(), authPassword);
+        if (!s) setAuthError('Аккаунт создан. Подтвердите email и войдите.');
+      }
+      setAuthPassword('');
+    } catch (err) {
+      setAuthError(err.message === 'Invalid login credentials'
+        ? 'Неверный email или пароль.'
+        : (err.message || 'Ошибка авторизации.'));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
+  const handleLogout = async () => {
+    await signOut();
+    setShowAdmin(false);
+  };
+
+  // === Админ-панель ===
+  const loadUsers = useCallback(async () => {
+    try {
+      setUsersLoading(true);
+      setAdminError('');
+      const data = await fetchAllUsers();
+      setUsers(data);
+    } catch (e) {
+      setAdminError('Не удалось загрузить список пользователей: ' + (e.message || ''));
+    } finally {
+      setUsersLoading(false);
+    }
+  }, []);
+
+  const openAdmin = () => {
+    if (!isAdmin) return;
+    setShowAdmin(true);
+    loadUsers();
+  };
+
+  const handleRoleChange = async (userId, newRole) => {
+    try {
+      setAdminError('');
+      await setUserRole(userId, newRole);
+      await loadUsers();
+    } catch (e) {
+      setAdminError('Не удалось изменить роль: ' + (e.message || ''));
+    }
+  };
+
+  const handleCreateStaff = async (e) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    if (!newStaffEmail.trim() || newStaffPassword.length < 6) {
+      setAdminError('Email обязателен, пароль — минимум 6 символов.');
+      return;
+    }
+    try {
+      setSaving(true);
+      setAdminError('');
+      await createStaffUser(newStaffEmail.trim(), newStaffPassword);
+      setNewStaffEmail('');
+      setNewStaffPassword('');
+      await loadUsers();
+    } catch (err) {
+      setAdminError('Не удалось создать сотрудника: ' + (err.message || ''));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // === Фильтры (синхронные) ===
   const enrichedPractices = useMemo(
     () => practices.map(p => ({ ...p, preparation: getPreparation(p.sheet) })),
     [practices]
   );
 
-  // === Синхронные фильтры ===
   const availablePreparations = useMemo(() => {
     const f = applyFiltersExcept(enrichedPractices,
       { preparation: selectedPreparation, group: selectedGroup, company: selectedCompany, direction: selectedDirection },
@@ -176,7 +295,7 @@ export default function InternshipPlatform() {
     setSearchQuery('');
   };
 
-  // === CRUD ===
+  // === CRUD практик ===
   const openCreateForm = () => {
     if (!isStaff) return;
     setEditingId(null);
@@ -211,9 +330,9 @@ export default function InternshipPlatform() {
       setShowForm(false);
       setFormData(EMPTY_FORM);
       await reload();
-    } catch (e) {
-      console.error(e);
-      setError('Не удалось сохранить: ' + (e.message || 'ошибка базы'));
+    } catch (err) {
+      console.error(err);
+      setError('Не удалось сохранить: ' + (err.message || 'недостаточно прав или ошибка базы'));
     } finally {
       setSaving(false);
     }
@@ -226,20 +345,19 @@ export default function InternshipPlatform() {
       setSaving(true);
       await deletePractice(id);
       await reload();
-    } catch (e) {
-      console.error(e);
-      setError('Не удалось удалить: ' + (e.message || 'ошибка базы'));
+    } catch (err) {
+      console.error(err);
+      setError('Не удалось удалить: ' + (err.message || 'недостаточно прав или ошибка базы'));
     } finally {
       setSaving(false);
     }
   };
 
-  // === Состояние загрузки ===
-  if (loading) {
+  if (loading || !authReady) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-24 w-full text-center">
         <Loader2 className="w-10 h-10 text-tusur-blue animate-spin mx-auto mb-4" />
-        <p className="text-slate-500">Загрузка практик из базы данных…</p>
+        <p className="text-slate-500">Загрузка данных…</p>
       </div>
     );
   }
@@ -259,36 +377,111 @@ export default function InternshipPlatform() {
         </div>
       )}
 
-      <div className="mb-8 text-center">
+      <div className="mb-6 text-center">
         <h2 className="text-3xl md:text-4xl font-bold text-tusur-blue tracking-tight mb-4">Дашборд практик ТУСУР</h2>
         <p className="text-slate-500 max-w-2xl mx-auto">
           Данные хранятся в облачной базе и обновляются на всех устройствах в реальном времени.
-          {isStaff ? ' Режим сотрудника — доступно редактирование.' : ' Режим студента — только просмотр.'}
         </p>
       </div>
 
-      <div className="flex justify-center mb-6">
-        <div className="inline-flex p-1 bg-slate-100 rounded-xl">
-          <button
-            onClick={() => setRole('student')}
-            className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-2 ${
-              role === 'student' ? 'bg-white text-tusur-blue shadow-sm' : 'text-slate-600 hover:text-tusur-blue'
-            }`}
-          >
-            <User className="w-4 h-4" /> Студент
-          </button>
-          <button
-            onClick={() => setRole('staff')}
-            className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-2 ${
-              role === 'staff' ? 'bg-white text-tusur-blue shadow-sm' : 'text-slate-600 hover:text-tusur-blue'
-            }`}
-          >
-            <Shield className="w-4 h-4" /> Сотрудник
-          </button>
-        </div>
+      {/* === Панель учётной записи === */}
+      <div className="flex justify-center mb-8">
+        {session ? (
+          <div className="flex flex-wrap items-center gap-3 bg-white border border-slate-200 rounded-2xl px-5 py-3 shadow-sm">
+            <div className="flex items-center gap-2">
+              {isAdmin
+                ? <ShieldCheck className="w-5 h-5 text-tusur-green" />
+                : isStaff
+                  ? <Shield className="w-5 h-5 text-tusur-purple" />
+                  : <User className="w-5 h-5 text-tusur-blue" />}
+              <span className="text-sm font-semibold text-slate-800">{session.user.email}</span>
+              <span className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
+                isAdmin ? 'bg-tusur-green/10 text-tusur-green'
+                  : isStaff ? 'bg-tusur-purple/10 text-tusur-purple'
+                    : 'bg-tusur-lightBlue/20 text-tusur-blue'
+              }`}>
+                {ROLE_LABELS[role]}
+              </span>
+            </div>
+            {isAdmin && (
+              <button
+                onClick={openAdmin}
+                className="inline-flex items-center gap-2 bg-tusur-purple hover:bg-tusur-purple/90 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-all shadow-sm hover:shadow-md"
+              >
+                <Users className="w-4 h-4" /> Сотрудники
+              </button>
+            )}
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-2 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold px-4 py-2 rounded-xl transition-all shadow-sm hover:shadow-md"
+            >
+              <LogOut className="w-4 h-4" /> Выйти
+            </button>
+          </div>
+        ) : (
+          <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-sm p-6">
+            <div className="flex p-1 bg-slate-100 rounded-xl mb-5">
+              {[
+                { id: 'login', label: 'Вход' },
+                { id: 'register', label: 'Регистрация' },
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => { setAuthMode(tab.id); setAuthError(''); }}
+                  className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
+                    authMode === tab.id ? 'bg-white text-tusur-blue shadow-sm' : 'text-slate-600 hover:text-tusur-blue'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {authError && (
+              <p className="mb-4 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{authError}</p>
+            )}
+
+            <form onSubmit={handleAuthSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">Email</label>
+                <input
+                  type="email"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                  placeholder="ivanov@tusur.ru"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">Пароль</label>
+                <input
+                  type="password"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                  placeholder="Минимум 6 символов"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="w-full inline-flex items-center justify-center gap-2 bg-tusur-blue hover:bg-tusur-blue/90 text-white font-semibold px-5 py-3 rounded-xl transition-all shadow-sm hover:shadow-md disabled:opacity-50"
+              >
+                {authBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+                {authMode === 'login' ? 'Войти' : 'Создать аккаунт студента'}
+              </button>
+              <p className="text-xs text-slate-500 text-center">
+                Регистрация создаёт учётную запись студента — режим просмотра.
+                Роли сотрудника и администратора выдаёт администратор.
+              </p>
+            </form>
+          </div>
+        )}
       </div>
 
-      {/* Панель фильтров */}
+      {/* === Панель фильтров === */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-8 lg:sticky lg:top-24 lg:z-30">
         <div className="flex flex-col lg:flex-row gap-4 items-stretch mb-4">
           <div className="flex-1 flex flex-col">
@@ -533,7 +726,7 @@ export default function InternshipPlatform() {
         </div>
       </div>
 
-      {/* Форма */}
+      {/* === Форма практики === */}
       <AnimatePresence>
         {showForm && isStaff && (
           <motion.div
@@ -606,6 +799,133 @@ export default function InternshipPlatform() {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* === Админ-панель === */}
+      <AnimatePresence>
+        {showAdmin && isAdmin && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+            onClick={() => setShowAdmin(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-6 border-b border-slate-200 flex items-center justify-between">
+                <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-tusur-purple" /> Управление пользователями
+                </h2>
+                <button onClick={() => setShowAdmin(false)} className="p-2 hover:bg-slate-100 rounded-full">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-6">
+                {adminError && (
+                  <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{adminError}</p>
+                )}
+
+                {/* Создание сотрудника */}
+                <form onSubmit={handleCreateStaff} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                    <UserPlus className="w-4 h-4 text-tusur-green" /> Добавить сотрудника
+                  </h3>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="email"
+                      value={newStaffEmail}
+                      onChange={(e) => setNewStaffEmail(e.target.value)}
+                      className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                      placeholder="email сотрудника"
+                      required
+                    />
+                    <input
+                      type="text"
+                      value={newStaffPassword}
+                      onChange={(e) => setNewStaffPassword(e.target.value)}
+                      className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                      placeholder="временный пароль (6+ символов)"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center gap-2 bg-tusur-green hover:bg-tusur-green/90 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-all disabled:opacity-50"
+                    >
+                      {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+                      Создать
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Аккаунт создаётся сразу с ролью сотрудника. Передайте логин и временный пароль лично.
+                  </p>
+                </form>
+
+                {/* Список пользователей */}
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-700 mb-3">
+                    Зарегистрированные пользователи {usersLoading && <Loader2 className="inline w-3 h-3 animate-spin ml-1" />}
+                  </h3>
+                  <div className="border border-slate-200 rounded-xl overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-50 text-slate-600">
+                        <tr>
+                          <th className="text-left px-4 py-3 font-semibold">Email</th>
+                          <th className="text-left px-4 py-3 font-semibold">Роль</th>
+                          <th className="text-right px-4 py-3 font-semibold">Изменить</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {users.map(u => {
+                          const isSelf = session && u.id === session.user.id;
+                          const locked = u.role === 'admin' || isSelf;
+                          return (
+                            <tr key={u.id} className="border-t border-slate-100">
+                              <td className="px-4 py-3 text-slate-800">
+                                {u.email}
+                                {isSelf && <span className="ml-2 text-xs text-slate-400">(вы)</span>}
+                              </td>
+                              <td className="px-4 py-3">
+                                <span className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
+                                  u.role === 'admin' ? 'bg-tusur-green/10 text-tusur-green'
+                                    : u.role === 'staff' ? 'bg-tusur-purple/10 text-tusur-purple'
+                                      : 'bg-tusur-lightBlue/20 text-tusur-blue'
+                                }`}>
+                                  {ROLE_LABELS[u.role] || u.role}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <select
+                                  value={u.role}
+                                  disabled={locked}
+                                  onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                                  className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                >
+                                  <option value="student">Студент</option>
+                                  <option value="staff">Сотрудник</option>
+                                  {u.role === 'admin' && <option value="admin">Администратор</option>}
+                                </select>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {users.length === 0 && !usersLoading && (
+                          <tr><td colSpan={3} className="px-4 py-6 text-center text-slate-400">Пользователей пока нет</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-2">
+                    Роль администратора назначается только через SQL в Supabase — из интерфейса её нельзя выдать или снять.
+                  </p>
+                </div>
+              </div>
             </motion.div>
           </motion.div>
         )}
