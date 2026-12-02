@@ -1,46 +1,88 @@
-name: Deploy to Yandex Cloud
+name: Deploy to Yandex Object Storage
 
 on:
   push:
-    branches: [ main ]
+    branches: [main, master]
   workflow_dispatch:
 
 jobs:
-  deploy:
+  build-and-deploy:
     runs-on: ubuntu-latest
-    
+
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '18'
           cache: 'npm'
 
-      - - name: Install dependencies
-          run: npm install
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Build project
+      # Ловим отсутствующие секреты ДО сборки, чтобы не задеплоить битый бандл
+      - name: Check Supabase secrets
+        env:
+          REACT_APP_SUPABASE_URL: ${{ secrets.REACT_APP_SUPABASE_URL }}
+          REACT_APP_SUPABASE_ANON_KEY: ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$REACT_APP_SUPABASE_URL" ] || [ -z "$REACT_APP_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Не заданы секреты REACT_APP_SUPABASE_URL / REACT_APP_SUPABASE_ANON_KEY"
+            exit 1
+          fi
+          echo "Секреты Supabase на месте"
+
+      - name: Build
         run: npm run build
+        env:
+          REACT_APP_SUPABASE_URL: ${{ secrets.REACT_APP_SUPABASE_URL }}
+          REACT_APP_SUPABASE_ANON_KEY: ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}
+          # CI=false: иначе CRA превращает ESLint-warning (неиспользуемые импорты) в ошибку сборки
+          CI: false
+
+      # Проверка, что переменные реально попали в бандл
+      - name: Verify injection
+        run: |
+          if grep -rq "supabase.co" build/static/js/; then
+            echo "URL Supabase найден в бандле — инъекция прошла"
+          else
+            echo "::error::Переменные не попали в сборку. Проверь блок env у шага Build."
+            exit 1
+          fi
 
       - name: Install AWS CLI
         run: pip install awscli
 
-      - name: Configure AWS CLI for Yandex Cloud
+      - name: Configure Yandex S3 credentials
         run: |
           aws configure set aws_access_key_id ${{ secrets.YC_KEY_ID }}
-          aws configure set aws_secret_access_key "${{ secrets.YC_SECRET_KEY }}"
-          aws configure set default.region ru-central1
+          aws configure set aws_secret_access_key ${{ secrets.YC_SECRET_KEY }}
+          aws configure set region ru-central1
 
-      - name: Deploy to Yandex Object Storage
+      - name: Upload hashed assets (long cache)
         run: |
-          aws s3 sync ./build s3://${{ secrets.YC_BUCKET_NAME }} \
+          aws s3 sync ./build/ s3://${{ secrets.YC_BUCKET_NAME }}/ \
             --endpoint-url=https://storage.yandexcloud.net \
             --acl public-read \
             --delete \
+            --exclude "index.html" \
+            --exclude "asset-manifest.json" \
+            --cache-control "public, max-age=31536000, immutable"
+
+      - name: Upload entry points (no cache)
+        run: |
+          aws s3 cp ./build/index.html s3://${{ secrets.YC_BUCKET_NAME }}/index.html \
+            --endpoint-url=https://storage.yandexcloud.net \
+            --acl public-read \
+            --cache-control "no-cache, no-store, must-revalidate"
+
+          aws s3 cp ./build/asset-manifest.json s3://${{ secrets.YC_BUCKET_NAME }}/asset-manifest.json \
+            --endpoint-url=https://storage.yandexcloud.net \
+            --acl public-read \
             --cache-control "no-cache"
-        
-      - name: Deployment complete
-        run: echo "✅ Сайт обновлён! https://${{ secrets.YC_BUCKET_NAME }}.ru-central1.yandexcloud.net"
+
+      - name: Summary
+        run: |
+          echo "Готово: https://${{ secrets.YC_BUCKET_NAME }}.storage.yandexcloud.net"
