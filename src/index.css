@@ -1,9 +1,9 @@
 /* ./src/index.css */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 
 @font-face {
   font-family: 'Nekst';
@@ -39,14 +39,14 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
 
-/* Длинные слова в карточках не должны ломать layout */
+/* Длинные слова в карточках не ломают layout */
 .break-words-safe {
   overflow-wrap: anywhere;
   word-break: break-word;
   hyphens: auto;
 }
 
-/* Универсальный truncate для select */
+/* Обрезание многоточием длинных значений в закрытом select */
 select.truncate-value {
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -56,7 +56,7 @@ select.truncate-value option {
   white-space: normal;
 }
 
-/* На мобильных select/input — 16px, чтобы iOS не зумил страницу */
+/* На мобильных select/input — 16px, чтобы iOS не зумил при фокусе */
 @media (max-width: 767px) {
   select,
   input[type="text"],
@@ -68,44 +68,37 @@ select.truncate-value option {
   }
 }
 
-/* ===== АДАПТИВНАЯ ШАПКА (320–639px) ===== */
-@media (max-width: 639px) {
-  header.sticky > div > div {
-    height: 64px;
-    gap: 8px;
-  }
-  header.sticky img {
-    height: 36px !important;
-  }
-  header.sticky nav {
-    padding: 2px;
-    gap: 2px;
-  }
-  header.sticky nav button {
-    padding: 8px 10px;
-    font-size: 12px;
-  }
-  header.sticky nav button span.nav-label {
-    display: none;
+/* ===== ШАПКА =====
+   Адаптив шапки (высоты 56/64/80px, размеры логотипа, скрытие подписей)
+   полностью обеспечивается Tailwind-классами в App.js.
+   Здесь — только safe-area для экранов с вырезом в landscape. */
+@media (max-width: 900px) and (orientation: landscape) {
+  header.sticky {
+    padding-left: var(--sal);
+    padding-right: var(--sar);
   }
 }
 
-/* ===== АДАПТИВНАЯ ШАПКА (640–1023px) ===== */
-@media (min-width: 640px) and (max-width: 1023px) {
-  header.sticky nav button {
-    padding: 8px 12px;
-    font-size: 13px;
+/* ===== STICKY-КОРРЕКЦИЯ: фильтры и дашборд относительно шапки =====
+   Шапка: 56px (mobile) / 64px (tablet) / 80px (desktop).
+   Ниже 1024px sticky у панелей отключён (класс lg:sticky),
+   поэтому коррекция нужна только для десктопа. */
+@media (min-width: 1024px) {
+  /* Панель фильтров липнет вплотную под шапкой (80px) */
+  .filters-panel.lg\:sticky {
+    top: 80px !important;
   }
-}
 
-/* ===== Sticky-коррекция: фильтры и дашборд не наезжают на шапку ===== */
-@media (max-width: 639px) {
-  .filters-panel.lg\:sticky { top: 64px !important; }
-  .dashboard-aside.lg\:sticky { top: 80px !important; }
-}
-@media (min-width: 640px) {
-  .filters-panel.lg\:sticky { top: 80px !important; }
-  .dashboard-aside.lg\:sticky { top: 128px !important; }
+  /* Дашборд липнет ниже ЗАФИКСИРОВАННОЙ панели фильтров:
+     шапка 80px + фильтры ~190px (с кнопкой сотрудника) + отступ */
+  .dashboard-aside.lg\:sticky {
+    top: 280px !important;
+    /* На невысоких экранах — внутренняя прокрутка,
+       чтобы все метрики оставались доступны */
+    max-height: calc(100dvh - 296px);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
 }
 
 /* ===== ПАНЕЛЬ ФИЛЬТРОВ ===== */
@@ -114,7 +107,9 @@ select.truncate-value option {
     padding: 16px !important;
     gap: 12px !important;
   }
-  .filters-panel > div { gap: 12px !important; }
+  .filters-panel > div {
+    gap: 12px !important;
+  }
   .filters-panel label {
     font-size: 12px;
     margin-bottom: 4px !important;
@@ -125,8 +120,11 @@ select.truncate-value option {
   }
 }
 
+/* Планшет: фильтры в 2 колонки, поиск на всю ширину */
 @media (min-width: 640px) and (max-width: 1023px) {
-  .filters-panel > div { flex-wrap: wrap; }
+  .filters-panel > div {
+    flex-wrap: wrap;
+  }
   .filters-panel > div > div {
     flex: 1 1 calc(50% - 12px) !important;
     min-width: 240px;
@@ -156,16 +154,22 @@ select.truncate-value option {
   }
 }
 @media (min-width: 640px) and (max-width: 1023px) {
-  .practices-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  .practices-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
 }
 @media (min-width: 1024px) {
-  .practices-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  .practices-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
 }
 @media (min-width: 1536px) {
-  .practices-grid { grid-template-columns: repeat(3, 1fr) !important; }
+  .practices-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
 }
 
-/* Карточка: переносы текста + прижатие футера к низу */
+/* Карточка: переносы текста, nowrap для бейджей, футер прижат к низу */
 .practice-card h3,
 .practice-card p,
 .practice-card span {
@@ -194,15 +198,15 @@ select.truncate-value option {
     grid-template-columns: 1fr 1fr;
     gap: 12px !important;
   }
-  .dashboard-aside > *:last-child {
-    grid-column: 1 / -1;
-  }
+  .dashboard-aside > *:last-child,
   .dashboard-aside .chart-block {
     grid-column: 1 / -1;
   }
 }
 @media (max-width: 420px) {
-  .dashboard-aside { grid-template-columns: 1fr !important; }
+  .dashboard-aside {
+    grid-template-columns: 1fr !important;
+  }
 }
 
 /* ===== МОДАЛКИ ===== */
@@ -220,6 +224,9 @@ select.truncate-value option {
     min-width: 44px !important;
     min-height: 44px !important;
   }
+}
+.modal-content {
+  scrollbar-gutter: stable;
 }
 
 /* ===== DROPDOWN АККАУНТА ===== */
@@ -253,15 +260,21 @@ footer {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
-  .users-table { min-width: 520px; }
+  .users-table {
+    min-width: 520px;
+  }
 }
 
 /* ===== УНИВЕРСАЛЬНЫЕ ТАЧ-ЗОНЫ ===== */
-button, [role="button"], a.inline-flex {
+button,
+[role="button"],
+a.inline-flex {
   min-height: 36px;
 }
 @media (max-width: 639px) {
-  button, [role="button"], a.inline-flex {
+  button,
+  [role="button"],
+  a.inline-flex {
     min-height: 44px;
   }
 }
@@ -274,8 +287,7 @@ button, [role="button"], a.inline-flex {
   }
 }
 
-/* ===== ПЛАВНОЕ МАСШТАБИРОВАНИЕ ЗАГОЛОВКОВ ===== */
-h1, h2, h3 { text-wrap: balance; }
-
-/* ===== СКРОЛЛБАР ВНУТРИ МОДАЛОК ===== */
-.modal-content { scrollbar-gutter: stable; }
+/* ===== ПЛАВНЫЕ ПЕРЕНОСЫ ЗАГОЛОВКОВ ===== */
+h1, h2, h3 {
+  text-wrap: balance;
+}
