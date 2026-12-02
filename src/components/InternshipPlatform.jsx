@@ -248,12 +248,6 @@ export default function InternshipPlatform() {
         <h2 className="hero-title text-2xl sm:text-3xl md:text-4xl font-bold text-tusur-blue tracking-tight mb-3 sm:mb-4">
           Дашборд практик ТУСУР
         </h2>
-        <p className="hero-subtitle text-sm sm:text-base text-slate-500 max-w-2xl mx-auto px-2">
-          Данные хранятся в облачной базе и обновляются на всех устройствах в реальном времени.{' '}
-          {isStaff
-            ? 'Режим сотрудника — доступно редактирование.'
-            : 'Режим просмотра — войдите как сотрудник, чтобы редактировать.'}
-        </p>
       </div>
 
       {/* Панель фильтров */}
