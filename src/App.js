@@ -26,17 +26,17 @@ function Shell() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans">
-      {/* === Единая навигационная панель (адаптивная) === */}
+      {/* === Единая навигационная панель: три зоны на любой ширине === */}
       <header className="bg-tusur-blue text-white shadow-lg sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8">
-          <div className="flex items-center h-14 sm:h-16 lg:h-20 gap-1 sm:gap-2 lg:gap-4">
+          <div className="flex items-center justify-between h-14 sm:h-16 lg:h-20 gap-2 sm:gap-4">
 
-            {/* Логотип слева — не сжимается, уменьшается на мобильных */}
+            {/* ЗОНА 1: логотип слева */}
             <a
               href="https://tusur.ru"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-shrink-0 min-w-0"
+              className="flex-shrink-0"
               aria-label="Сайт ТУСУР"
             >
               <img
@@ -46,10 +46,7 @@ function Shell() {
               />
             </a>
 
-            {/* Пустой spacer — прижимает навигацию к центру на больших экранах */}
-            <div className="flex-1 hidden md:block" />
-
-            {/* Навигация по центру — на мобильных компактная (только иконки) */}
+            {/* ЗОНА 2: навигация по центру */}
             <nav className="flex items-center gap-0.5 sm:gap-1 lg:gap-2 bg-white/10 backdrop-blur-sm rounded-lg sm:rounded-xl p-0.5 sm:p-1 flex-shrink-0">
               <button
                 onClick={() => setActiveSection('dashboard')}
@@ -83,11 +80,8 @@ function Shell() {
               </button>
             </nav>
 
-            {/* Пустой spacer справа — выравнивает по центру на больших экранах */}
-            <div className="flex-1 hidden md:block" />
-
-            {/* Авторизация справа — не сжимается */}
-            <div className="flex-shrink-0 min-w-0 flex justify-end">
+            {/* ЗОНА 3: авторизация справа */}
+            <div className="flex-shrink-0 flex justify-end">
               {!authReady ? (
                 <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/20 animate-pulse" />
               ) : session ? (

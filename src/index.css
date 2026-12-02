@@ -68,10 +68,7 @@ select.truncate-value option {
   }
 }
 
-/* ===== ШАПКА =====
-   Адаптив шапки (высоты 56/64/80px, размеры логотипа, скрытие подписей)
-   полностью обеспечивается Tailwind-классами в App.js.
-   Здесь — только safe-area для экранов с вырезом в landscape. */
+/* ===== ШАПКА: safe-area для вырезов в landscape ===== */
 @media (max-width: 900px) and (orientation: landscape) {
   header.sticky {
     padding-left: var(--sal);
@@ -79,26 +76,31 @@ select.truncate-value option {
   }
 }
 
-/* ===== STICKY-КОРРЕКЦИЯ: фильтры и дашборд относительно шапки =====
-   Шапка: 56px (mobile) / 64px (tablet) / 80px (desktop).
-   Ниже 1024px sticky у панелей отключён (класс lg:sticky),
-   поэтому коррекция нужна только для десктопа. */
+/* ===== STICKY-КОРРЕКЦИЯ (десктоп) =====
+   Шапка 80px; панель фильтров липнет вплотную под ней */
 @media (min-width: 1024px) {
-  /* Панель фильтров липнет вплотную под шапкой (80px) */
   .filters-panel.lg\:sticky {
     top: 80px !important;
   }
-
-  /* Дашборд липнет ниже ЗАФИКСИРОВАННОЙ панели фильтров:
-     шапка 80px + фильтры ~190px (с кнопкой сотрудника) + отступ */
+  /* Дашборд липнет ниже зафиксированных фильтров и при необходимости
+     прокручивается внутри — но БЕЗ видимого ползунка */
   .dashboard-aside.lg\:sticky {
     top: 280px !important;
-    /* На невысоких экранах — внутренняя прокрутка,
-       чтобы все метрики оставались доступны */
     max-height: calc(100dvh - 296px);
     overflow-y: auto;
-    scrollbar-gutter: stable;
   }
+}
+
+/* ===== СКРЫТИЕ ПОЛЗУНКА У ДАШБОРДА =====
+   Прокрутка колесом/свайпом работает, визуальной полосы нет */
+.dashboard-aside {
+  scrollbar-width: none;        /* Firefox */
+  -ms-overflow-style: none;     /* старый Edge */
+}
+.dashboard-aside::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;                /* Chrome, Safari, новые Edge */
 }
 
 /* ===== ПАНЕЛЬ ФИЛЬТРОВ ===== */
@@ -197,6 +199,8 @@ select.truncate-value option {
     display: grid !important;
     grid-template-columns: 1fr 1fr;
     gap: 12px !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
   .dashboard-aside > *:last-child,
   .dashboard-aside .chart-block {
