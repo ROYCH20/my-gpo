@@ -1,3 +1,4 @@
+/* ./src/index.css */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -12,8 +13,269 @@
   font-display: swap;
 }
 
+/* ===== БАЗОВЫЕ СТИЛИ ===== */
+html {
+  scroll-padding-top: env(safe-area-inset-top);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
 body {
   font-family: 'Nekst', 'Manrope', sans-serif;
   margin: 0;
   padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+/* Длинные слова в карточках не должны ломать layout */
+.break-words-safe {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
+}
+
+/* Универсальный truncate для select */
+select.truncate-value {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+select.truncate-value option {
+  white-space: normal;
+}
+
+/* На мобильных select/input — 16px, чтобы iOS не зумил страницу */
+@media (max-width: 767px) {
+  select,
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* ===== АДАПТИВНАЯ ШАПКА (320–639px) ===== */
+@media (max-width: 639px) {
+  header.sticky > div > div {
+    height: 64px;
+    gap: 8px;
+  }
+  header.sticky img {
+    height: 36px !important;
+  }
+  header.sticky nav {
+    padding: 2px;
+    gap: 2px;
+  }
+  header.sticky nav button {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  header.sticky nav button span.nav-label {
+    display: none;
+  }
+}
+
+/* ===== АДАПТИВНАЯ ШАПКА (640–1023px) ===== */
+@media (min-width: 640px) and (max-width: 1023px) {
+  header.sticky nav button {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+}
+
+/* ===== Sticky-коррекция: фильтры и дашборд не наезжают на шапку ===== */
+@media (max-width: 639px) {
+  .filters-panel.lg\:sticky { top: 64px !important; }
+  .dashboard-aside.lg\:sticky { top: 80px !important; }
+}
+@media (min-width: 640px) {
+  .filters-panel.lg\:sticky { top: 80px !important; }
+  .dashboard-aside.lg\:sticky { top: 128px !important; }
+}
+
+/* ===== ПАНЕЛЬ ФИЛЬТРОВ ===== */
+@media (max-width: 639px) {
+  .filters-panel {
+    padding: 16px !important;
+    gap: 12px !important;
+  }
+  .filters-panel > div { gap: 12px !important; }
+  .filters-panel label {
+    font-size: 12px;
+    margin-bottom: 4px !important;
+  }
+  .filters-panel select,
+  .filters-panel input {
+    height: 44px !important;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .filters-panel > div { flex-wrap: wrap; }
+  .filters-panel > div > div {
+    flex: 1 1 calc(50% - 12px) !important;
+    min-width: 240px;
+  }
+  .filters-panel > div > div:last-child {
+    flex: 1 1 100% !important;
+  }
+}
+
+/* ===== HERO-БЛОК ===== */
+@media (max-width: 639px) {
+  .hero-title {
+    font-size: clamp(1.5rem, 6vw, 2rem) !important;
+    line-height: 1.2;
+  }
+  .hero-subtitle {
+    font-size: 14px !important;
+    line-height: 1.5;
+  }
+}
+
+/* ===== СЕТКА КАРТОЧЕК ПРАКТИК ===== */
+@media (max-width: 639px) {
+  .practices-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .practices-grid { grid-template-columns: repeat(2, 1fr) !important; }
+}
+@media (min-width: 1024px) {
+  .practices-grid { grid-template-columns: repeat(2, 1fr) !important; }
+}
+@media (min-width: 1536px) {
+  .practices-grid { grid-template-columns: repeat(3, 1fr) !important; }
+}
+
+/* Карточка: переносы текста + прижатие футера к низу */
+.practice-card h3,
+.practice-card p,
+.practice-card span {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.practice-card .badge {
+  white-space: nowrap;
+  display: inline-flex;
+}
+.practice-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+}
+.practice-card .card-footer {
+  margin-top: auto;
+}
+
+/* ===== ДАШБОРД СЛЕВА (aside) ===== */
+@media (max-width: 1023px) {
+  .dashboard-aside {
+    width: 100% !important;
+    position: static !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px !important;
+  }
+  .dashboard-aside > *:last-child {
+    grid-column: 1 / -1;
+  }
+  .dashboard-aside .chart-block {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 420px) {
+  .dashboard-aside { grid-template-columns: 1fr !important; }
+}
+
+/* ===== МОДАЛКИ ===== */
+@media (max-width: 639px) {
+  .modal-container {
+    padding: 8px !important;
+    padding-top: calc(8px + var(--sat)) !important;
+    padding-bottom: calc(8px + var(--sab)) !important;
+  }
+  .modal-content {
+    max-height: calc(100dvh - 16px - var(--sat) - var(--sab)) !important;
+    border-radius: 16px !important;
+  }
+  .modal-close-btn {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+}
+
+/* ===== DROPDOWN АККАУНТА ===== */
+.account-dropdown {
+  right: 0;
+  max-width: calc(100vw - 32px);
+}
+@media (max-width: 639px) {
+  .account-dropdown {
+    right: -8px;
+    width: calc(100vw - 24px);
+    max-width: 320px;
+  }
+}
+
+/* ===== ФУТЕР ===== */
+footer {
+  padding-bottom: calc(40px + var(--sab)) !important;
+}
+
+/* ===== ДИАГРАММА: длинные названия переносятся ===== */
+.top-directions .bar-label {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+}
+
+/* ===== ТАБЛИЦА ПОЛЬЗОВАТЕЛЕЙ В АДМИНКЕ ===== */
+@media (max-width: 639px) {
+  .users-table-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .users-table { min-width: 520px; }
+}
+
+/* ===== УНИВЕРСАЛЬНЫЕ ТАЧ-ЗОНЫ ===== */
+button, [role="button"], a.inline-flex {
+  min-height: 36px;
+}
+@media (max-width: 639px) {
+  button, [role="button"], a.inline-flex {
+    min-height: 44px;
+  }
+}
+
+/* ===== LANDSCAPE + SAFE-AREA ===== */
+@media (max-width: 900px) and (orientation: landscape) {
+  body {
+    padding-left: var(--sal);
+    padding-right: var(--sar);
+  }
+}
+
+/* ===== ПЛАВНОЕ МАСШТАБИРОВАНИЕ ЗАГОЛОВКОВ ===== */
+h1, h2, h3 { text-wrap: balance; }
+
+/* ===== СКРОЛЛБАР ВНУТРИ МОДАЛОК ===== */
+.modal-content { scrollbar-gutter: stable; }

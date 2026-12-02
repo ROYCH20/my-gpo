@@ -27,24 +27,24 @@ export default function AccountMenu({ onOpenAdmin }) {
     <div className="relative">
       <button
         onClick={() => setOpen(v => !v)}
-        className="flex items-center gap-2 group"
+        className="flex items-center gap-1.5 sm:gap-2 group"
         title={email}
       >
-        <span className="w-10 h-10 rounded-full bg-white text-tusur-blue text-sm font-bold flex items-center justify-center shadow-sm ring-2 ring-white/30 group-hover:ring-white/60 transition-all">
+        <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-tusur-blue text-xs sm:text-sm font-bold flex items-center justify-center shadow-sm ring-2 ring-white/30 group-hover:ring-white/60 transition-all">
           {initials}
         </span>
-        <ChevronDown className={`w-4 h-4 text-white/80 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-3 h-3 sm:w-4 sm:h-4 text-white/80 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-12 z-50 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+          <div className="account-dropdown absolute right-0 top-11 sm:top-12 z-50 w-64 sm:w-72 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
             <div className="p-4 flex items-center gap-3 border-b border-slate-100">
-              <span className="w-11 h-11 rounded-full bg-tusur-blue text-white text-sm font-bold flex items-center justify-center flex-shrink-0">
+              <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-tusur-blue text-white text-xs sm:text-sm font-bold flex items-center justify-center flex-shrink-0">
                 {initials}
               </span>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 {fullName && <p className="text-sm font-semibold text-slate-900 truncate">{fullName}</p>}
                 <p className="text-xs text-slate-500 truncate">{email}</p>
                 <span className={`inline-flex items-center gap-1 mt-1 text-xs font-bold px-2 py-0.5 rounded-lg ${roleBadgeClass(role)}`}>

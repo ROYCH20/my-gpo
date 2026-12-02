@@ -69,24 +69,24 @@ export default function AdminPanel({ open, onClose }) {
       {open && isAdmin && (
         <motion.div
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 modal-container"
           onClick={onClose}
         >
           <motion.div
             initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto"
+            className="modal-content bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-6 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <div className="p-4 sm:p-6 border-b border-slate-200 flex items-center justify-between gap-3">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
                 <Users className="w-5 h-5 text-tusur-purple" /> Управление пользователями
               </h2>
-              <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full">
+              <button onClick={onClose} className="modal-close-btn p-3 hover:bg-slate-100 rounded-full flex-shrink-0">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-6">
+            <div className="p-4 sm:p-6 space-y-6">
               {error && (
                 <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>
               )}
@@ -100,7 +100,7 @@ export default function AdminPanel({ open, onClose }) {
                     type="email"
                     value={newStaffEmail}
                     onChange={(e) => setNewStaffEmail(e.target.value)}
-                    className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                    className="flex-1 min-w-0 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
                     placeholder="email сотрудника"
                     required
                   />
@@ -108,21 +108,21 @@ export default function AdminPanel({ open, onClose }) {
                     type="text"
                     value={newStaffName}
                     onChange={(e) => setNewStaffName(e.target.value)}
-                    className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                    className="flex-1 min-w-0 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
                     placeholder="фамилия и имя (необязательно)"
                   />
                   <input
                     type="text"
                     value={newStaffPassword}
                     onChange={(e) => setNewStaffPassword(e.target.value)}
-                    className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                    className="flex-1 min-w-0 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
                     placeholder="временный пароль (6+)"
                     required
                   />
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex items-center gap-2 bg-tusur-green hover:bg-tusur-green/90 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-all disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 bg-tusur-green hover:bg-tusur-green/90 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-all disabled:opacity-50"
                   >
                     {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
                     Создать
@@ -137,8 +137,8 @@ export default function AdminPanel({ open, onClose }) {
                 <h3 className="text-sm font-semibold text-slate-700 mb-3">
                   Зарегистрированные пользователи {usersLoading && <Loader2 className="inline w-3 h-3 animate-spin ml-1" />}
                 </h3>
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-sm">
+                <div className="users-table-wrapper border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="users-table w-full text-sm">
                     <thead className="bg-slate-50 text-slate-600">
                       <tr>
                         <th className="text-left px-4 py-3 font-semibold">Пользователь</th>
@@ -166,7 +166,7 @@ export default function AdminPanel({ open, onClose }) {
                               </div>
                             </td>
                             <td className="px-4 py-3">
-                              <span className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
+                              <span className={`text-xs font-bold px-2.5 py-1 rounded-lg whitespace-nowrap ${
                                 u.role === 'admin' ? 'bg-tusur-green/10 text-tusur-green'
                                   : u.role === 'staff' ? 'bg-tusur-purple/10 text-tusur-purple'
                                     : 'bg-tusur-lightBlue/20 text-tusur-blue'
