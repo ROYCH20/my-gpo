@@ -60,11 +60,13 @@ export default function InternshipPlatform() {
   const [session, setSession] = useState(null);
   const [role, setRole] = useState('student');
 
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
 
   // === Админ-панель ===
   const [showAdmin, setShowAdmin] = useState(false);
@@ -127,9 +129,17 @@ export default function InternshipPlatform() {
   useEffect(() => subscribeToPractices(reload), [reload]);
 
   // === Auth-обработчики ===
+  const openAuthModal = (mode = 'login') => {
+    setAuthMode(mode);
+    setAuthError('');
+    setAuthNotice('');
+    setShowAuthModal(true);
+  };
+
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
+    setAuthNotice('');
     if (!authEmail.trim() || !authPassword) {
       setAuthError('Введите email и пароль.');
       return;
@@ -138,11 +148,18 @@ export default function InternshipPlatform() {
       setAuthBusy(true);
       if (authMode === 'login') {
         await signIn(authEmail.trim(), authPassword);
+        setShowAuthModal(false);
+        setAuthPassword('');
       } else {
         const s = await signUpStudent(authEmail.trim(), authPassword);
-        if (!s) setAuthError('Аккаунт создан. Подтвердите email и войдите.');
+        if (s) {
+          setShowAuthModal(false);
+        } else {
+          setAuthNotice('Аккаунт создан. Подтвердите email и войдите.');
+          setAuthMode('login');
+        }
+        setAuthPassword('');
       }
-      setAuthPassword('');
     } catch (err) {
       setAuthError(err.message === 'Invalid login credentials'
         ? 'Неверный email или пароль.'
@@ -364,30 +381,10 @@ export default function InternshipPlatform() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-      {error && (
-        <div className="mb-6 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl">
-          <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-          <p className="text-sm text-red-700 flex-1">{error}</p>
-          <button onClick={reload} className="text-red-700 hover:text-red-900" title="Повторить">
-            <RefreshCw className="w-4 h-4" />
-          </button>
-          <button onClick={() => setError('')} className="text-red-700 hover:text-red-900">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      <div className="mb-6 text-center">
-        <h2 className="text-3xl md:text-4xl font-bold text-tusur-blue tracking-tight mb-4">Дашборд практик ТУСУР</h2>
-        <p className="text-slate-500 max-w-2xl mx-auto">
-          Данные хранятся в облачной базе и обновляются на всех устройствах в реальном времени.
-        </p>
-      </div>
-
-      {/* === Панель учётной записи === */}
-      <div className="flex justify-center mb-8">
+      {/* === Верхний правый угол: вход / аккаунт === */}
+      <div className="flex justify-end mb-6">
         {session ? (
-          <div className="flex flex-wrap items-center gap-3 bg-white border border-slate-200 rounded-2xl px-5 py-3 shadow-sm">
+          <div className="flex flex-wrap items-center gap-3 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-sm">
             <div className="flex items-center gap-2">
               {isAdmin
                 ? <ShieldCheck className="w-5 h-5 text-tusur-green" />
@@ -419,66 +416,33 @@ export default function InternshipPlatform() {
             </button>
           </div>
         ) : (
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-sm p-6">
-            <div className="flex p-1 bg-slate-100 rounded-xl mb-5">
-              {[
-                { id: 'login', label: 'Вход' },
-                { id: 'register', label: 'Регистрация' },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => { setAuthMode(tab.id); setAuthError(''); }}
-                  className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
-                    authMode === tab.id ? 'bg-white text-tusur-blue shadow-sm' : 'text-slate-600 hover:text-tusur-blue'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {authError && (
-              <p className="mb-4 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{authError}</p>
-            )}
-
-            <form onSubmit={handleAuthSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Email</label>
-                <input
-                  type="email"
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
-                  placeholder="ivanov@tusur.ru"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Пароль</label>
-                <input
-                  type="password"
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
-                  placeholder="Минимум 6 символов"
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={authBusy}
-                className="w-full inline-flex items-center justify-center gap-2 bg-tusur-blue hover:bg-tusur-blue/90 text-white font-semibold px-5 py-3 rounded-xl transition-all shadow-sm hover:shadow-md disabled:opacity-50"
-              >
-                {authBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
-                {authMode === 'login' ? 'Войти' : 'Создать аккаунт студента'}
-              </button>
-              <p className="text-xs text-slate-500 text-center">
-                Регистрация создаёт учётную запись студента — режим просмотра.
-                Роли сотрудника и администратора выдаёт администратор.
-              </p>
-            </form>
-          </div>
+          <button
+            onClick={() => openAuthModal('login')}
+            className="inline-flex items-center gap-2 bg-tusur-blue hover:bg-tusur-blue/90 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all shadow-sm hover:shadow-md"
+          >
+            <LogIn className="w-4 h-4" /> Войти
+          </button>
         )}
+      </div>
+
+      {error && (
+        <div className="mb-6 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl">
+          <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+          <p className="text-sm text-red-700 flex-1">{error}</p>
+          <button onClick={reload} className="text-red-700 hover:text-red-900" title="Повторить">
+            <RefreshCw className="w-4 h-4" />
+          </button>
+          <button onClick={() => setError('')} className="text-red-700 hover:text-red-900">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      <div className="mb-8 text-center">
+        <h2 className="text-3xl md:text-4xl font-bold text-tusur-blue tracking-tight mb-4">Дашборд практик ТУСУР</h2>
+        <p className="text-slate-500 max-w-2xl mx-auto">
+          Данные хранятся в облачной базе и обновляются на всех устройствах в реальном времени.
+        </p>
       </div>
 
       {/* === Панель фильтров === */}
@@ -726,6 +690,91 @@ export default function InternshipPlatform() {
         </div>
       </div>
 
+      {/* === Модальное окно входа / регистрации === */}
+      <AnimatePresence>
+        {showAuthModal && !session && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+            onClick={() => setShowAuthModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-2xl shadow-2xl w-full max-w-md"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-6 border-b border-slate-200 flex items-center justify-between">
+                <h2 className="text-xl font-bold text-slate-900">
+                  {authMode === 'login' ? 'Вход в систему' : 'Регистрация'}
+                </h2>
+                <button onClick={() => setShowAuthModal(false)} className="p-2 hover:bg-slate-100 rounded-full">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <div className="flex p-1 bg-slate-100 rounded-xl mb-5">
+                  {[
+                    { id: 'login', label: 'Вход' },
+                    { id: 'register', label: 'Регистрация' },
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      onClick={() => { setAuthMode(tab.id); setAuthError(''); setAuthNotice(''); }}
+                      className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
+                        authMode === tab.id ? 'bg-white text-tusur-blue shadow-sm' : 'text-slate-600 hover:text-tusur-blue'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {authError && (
+                  <p className="mb-4 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{authError}</p>
+                )}
+                {authNotice && (
+                  <p className="mb-4 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">{authNotice}</p>
+                )}
+
+                <form onSubmit={handleAuthSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Email</label>
+                    <input
+                      type="email"
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                      placeholder="ivanov@tusur.ru"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Пароль</label>
+                    <input
+                      type="password"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                      placeholder="Минимум 6 символов"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={authBusy}
+                    className="w-full inline-flex items-center justify-center gap-2 bg-tusur-blue hover:bg-tusur-blue/90 text-white font-semibold px-5 py-3 rounded-xl transition-all shadow-sm hover:shadow-md disabled:opacity-50"
+                  >
+                    {authBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+                    {authMode === 'login' ? 'Войти' : 'Создать аккаунт'}
+                  </button>
+                </form>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* === Форма практики === */}
       <AnimatePresence>
         {showForm && isStaff && (
@@ -831,7 +880,6 @@ export default function InternshipPlatform() {
                   <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{adminError}</p>
                 )}
 
-                {/* Создание сотрудника */}
                 <form onSubmit={handleCreateStaff} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
                   <h3 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
                     <UserPlus className="w-4 h-4 text-tusur-green" /> Добавить сотрудника
@@ -867,7 +915,6 @@ export default function InternshipPlatform() {
                   </p>
                 </form>
 
-                {/* Список пользователей */}
                 <div>
                   <h3 className="text-sm font-semibold text-slate-700 mb-3">
                     Зарегистрированные пользователи {usersLoading && <Loader2 className="inline w-3 h-3 animate-spin ml-1" />}
