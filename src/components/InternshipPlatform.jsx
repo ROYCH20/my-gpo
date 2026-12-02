@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Building2,
@@ -12,7 +12,8 @@ import {
   FileText
 } from 'lucide-react';
 
-const PRACTICES = [
+// Исходные данные из практики.xlsx
+const RAW_PRACTICES = [
   { id: 1, sheet: "053-М", topic: "Анализ бизнес-процессов медиацентра ТУСУР", company: "Центр компетенций ТУСУР (ЦК ТУСУР)", direction: "Анализ бизнес-процессов" },
   { id: 2, sheet: "053-М", topic: "Совершенствование методов разработки программных продуктов ЛИСМО ТУСУР", company: "ИИ ТУСУР, Лаборатория ЛИСМО", direction: "Совершенствование методов разработки" },
   { id: 3, sheet: "013-М", topic: "Теоретические основы модели 'ВУЗ-Предприятие' как фактор инновационного и технологического развития университета", company: "Кафедра ФИТ", direction: "Моделирование" },
@@ -121,41 +122,52 @@ const PRACTICES = [
   { id: 106, sheet: "023", topic: "ПРОЕКТИРОВАНИЕ И ТЕСТИРОВАНИЕ ПО ДЛЯ АНАЛИЗА СОСТОЯНИЯ ОБОРУДОВАНИЯ", company: "ООО 'ИНТ'", direction: "Разработка" }
 ];
 
-const AREA_DIRECTIONS = {
-  'Документооборот': [
-    'Управление документацией', 'Разработка документации', 'Аудит', 'Управление процессами',
-    'Анализ процесса', 'Оптимизация процесса', 'Разработка регламента', 'Разработка методики',
-    'Внедрение стандарта', 'Моделирование процесса', 'Моделирование и цифровизация процесса',
-    'Разработка процессов', 'Разработка программы', 'Актуализация руководства по качеству',
-    'Управление качеством', 'Анализ стандартов и аудита', 'Анализ рисков', 'Анализ и управление рисками',
-    'Разработка стандарта', 'Моделирование бизнес-процесса', 'Разработка карты бизнес-процессов',
-    'Автоматизация бизнес-процессов', 'Реинжиниринг', 'Цифровая трансформация/управление рисками',
-    'Анализ ППОС', 'Оптимизация процессов', 'Анализ бизнес-процессов', 'Совершенствование методов разработки',
-    'Анализ процессов'
-  ],
-  'Инновационная деятельность': [
-    'Моделирование', 'Разработка системы', 'Разработка трекера успеваемости', 'Анализ методик',
-    'Анализ потребителей', 'Анализ рынка', 'Научно-исследовательская деятельность',
-    'Разработка бизнес-плана', 'Анализ проекта/партнеров', 'Проектирование инновационного детектора',
-    'Исследование', 'Анализ метода', 'Оптимизация производства', 'Реализация проекта',
-    'Разработка методических пособий'
-  ],
-  'Программирование': [
-    'Разработка ПО', 'Интеграция ПО', 'Программирование микроконтроллера', 'Разработка игры',
-    'Разработка чат-бота', 'Разработка веб-сайта', 'Разработка сайта', 'Разработка сервиса',
-    'Подготовка среды разработки', 'Frontend/веб-дизайн', 'Тестирование ПО',
-    'Разработка системы учета', 'Обслуживание оборудования', 'Автоматизация процесса',
-    'Разработка системы', 'Разработка', 'Автоматизация'
-  ],
-  'Робототехника': [
-    'Роботизация процессов', 'Робототехника', 'Мониторинг', 'Проектирование макета'
-  ]
+// === ЛОГИКА ОПРЕДЕЛЕНИЯ НАПРАВЛЕНИЯ ПОДГОТОВКИ ПО ПРЕФИКСУ ЛИСТА ===
+const getPreparation = (sheet) => {
+  if (sheet.startsWith('01')) return 'Инноватика';
+  if (sheet.startsWith('02')) return 'Информатика и вычислительная техника';
+  if (sheet.startsWith('03')) return 'Мехатроника и робототехника';
+  if (sheet.startsWith('05')) return 'Управление качеством';
+  return 'Не определено';
 };
 
-const PRACTICE_SHEET = 'Все направления';
-const PRACTICE_COMPANY = 'Все места практики';
-const PRACTICE_DIRECTION = 'Все направления практики';
-const PRACTICE_AREA = 'Все области';
+// === ЯВНАЯ ТАБЛИЦА СООТВЕТСТВИЯ ЛИСТА КУРСУ (можно легко править) ===
+const SHEET_TO_COURSE = {
+  '011': '1 курс',
+  '013-М': 'Магистратура',
+  '014-М': 'Магистратура',
+  '021-1': '1 курс',
+  '023': '3 курс',
+  '033-М': 'Магистратура',
+  '050': '4 курс',
+  '051': '1 курс',
+  '052': '2 курс',
+  '053': '3 курс',
+  '053-М': 'Магистратура'
+};
+
+const getCourse = (sheet) => SHEET_TO_COURSE[sheet] || 'Не определено';
+
+// Обогащаем данные вычисляемыми полями
+const PRACTICES = RAW_PRACTICES.map(p => ({
+  ...p,
+  preparation: getPreparation(p.sheet),
+  course: getCourse(p.sheet)
+}));
+
+// === КОНСТАНТЫ ФИЛЬТРОВ ===
+const ALL_PREPARATION = 'Все направления';
+const ALL_COURSE = 'Любой курс';
+const ALL_COMPANY = 'Все места практики';
+const ALL_DIRECTION = 'Все направления практики';
+
+const COURSE_ORDER = ['1 курс', '2 курс', '3 курс', '4 курс', 'Магистратура'];
+
+const sortCourses = (a, b) => {
+  if (a === ALL_COURSE) return -1;
+  if (b === ALL_COURSE) return 1;
+  return COURSE_ORDER.indexOf(a) - COURSE_ORDER.indexOf(b);
+};
 
 const sortWithAllFirst = (a, b, allValue) => {
   if (a === allValue) return -1;
@@ -165,94 +177,120 @@ const sortWithAllFirst = (a, b, allValue) => {
 
 const barColors = ['bg-tusur-blue', 'bg-tusur-purple', 'bg-tusur-green', 'bg-blue-500', 'bg-indigo-500'];
 
+// === ХЕЛПЕР: применить все фильтры, кроме одного ===
+const applyFiltersExcept = (items, { preparation, course, company, direction }, exclude) => {
+  return items.filter(p => {
+    if (exclude !== 'preparation' && preparation !== ALL_PREPARATION && p.preparation !== preparation) return false;
+    if (exclude !== 'course' && course !== ALL_COURSE && p.course !== course) return false;
+    if (exclude !== 'company' && company !== ALL_COMPANY && p.company !== company) return false;
+    if (exclude !== 'direction' && direction !== ALL_DIRECTION && p.direction !== direction) return false;
+    return true;
+  });
+};
+
 export default function InternshipPlatform() {
-  const [selectedArea, setSelectedArea] = useState(PRACTICE_AREA);
-  const [selectedSheet, setSelectedSheet] = useState(PRACTICE_SHEET);
-  const [selectedCompany, setSelectedCompany] = useState(PRACTICE_COMPANY);
-  const [selectedDirection, setSelectedDirection] = useState(PRACTICE_DIRECTION);
+  const [selectedPreparation, setSelectedPreparation] = useState(ALL_PREPARATION);
+  const [selectedCourse, setSelectedCourse] = useState(ALL_COURSE);
+  const [selectedCompany, setSelectedCompany] = useState(ALL_COMPANY);
+  const [selectedDirection, setSelectedDirection] = useState(ALL_DIRECTION);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const availableDirectionsByArea = useMemo(() => {
-    if (selectedArea === PRACTICE_AREA) {
-      return [...new Set(PRACTICES.map(p => p.direction))].sort();
-    }
-    return AREA_DIRECTIONS[selectedArea] || [];
-  }, [selectedArea]);
-
-  const availableSheets = useMemo(() => {
-    const filtered = PRACTICES.filter(p => 
-      (selectedCompany === PRACTICE_COMPANY || p.company === selectedCompany) &&
-      (selectedDirection === PRACTICE_DIRECTION || p.direction === selectedDirection) &&
-      (selectedArea === PRACTICE_AREA || AREA_DIRECTIONS[selectedArea]?.includes(p.direction))
+  // === СИНХРОННЫЕ ДОСТУПНЫЕ ЗНАЧЕНИЯ ===
+  // Каждое значение доступно, если оно совместимо с ОСТАЛЬНЫМИ 3 фильтрами
+  const availablePreparations = useMemo(() => {
+    const filtered = applyFiltersExcept(PRACTICES,
+      { preparation: selectedPreparation, course: selectedCourse, company: selectedCompany, direction: selectedDirection },
+      'preparation'
     );
-    return [PRACTICE_SHEET, ...new Set(filtered.map(p => p.sheet))].sort((a, b) => sortWithAllFirst(a, b, PRACTICE_SHEET));
-  }, [selectedCompany, selectedDirection, selectedArea]);
+    return [ALL_PREPARATION, ...new Set(filtered.map(p => p.preparation))].sort((a, b) => sortWithAllFirst(a, b, ALL_PREPARATION));
+  }, [selectedCourse, selectedCompany, selectedDirection]);
+
+  const availableCourses = useMemo(() => {
+    const filtered = applyFiltersExcept(PRACTICES,
+      { preparation: selectedPreparation, course: selectedCourse, company: selectedCompany, direction: selectedDirection },
+      'course'
+    );
+    return [ALL_COURSE, ...new Set(filtered.map(p => p.course))].sort(sortCourses);
+  }, [selectedPreparation, selectedCompany, selectedDirection]);
 
   const availableCompanies = useMemo(() => {
-    const filtered = PRACTICES.filter(p => 
-      (selectedSheet === PRACTICE_SHEET || p.sheet === selectedSheet) &&
-      (selectedDirection === PRACTICE_DIRECTION || p.direction === selectedDirection) &&
-      (selectedArea === PRACTICE_AREA || AREA_DIRECTIONS[selectedArea]?.includes(p.direction))
+    const filtered = applyFiltersExcept(PRACTICES,
+      { preparation: selectedPreparation, course: selectedCourse, company: selectedCompany, direction: selectedDirection },
+      'company'
     );
-    return [PRACTICE_COMPANY, ...new Set(filtered.map(p => p.company))].sort((a, b) => sortWithAllFirst(a, b, PRACTICE_COMPANY));
-  }, [selectedSheet, selectedDirection, selectedArea]);
+    return [ALL_COMPANY, ...new Set(filtered.map(p => p.company))].sort((a, b) => sortWithAllFirst(a, b, ALL_COMPANY));
+  }, [selectedPreparation, selectedCourse, selectedDirection]);
 
   const availableDirections = useMemo(() => {
-    const filtered = PRACTICES.filter(p => 
-      (selectedSheet === PRACTICE_SHEET || p.sheet === selectedSheet) &&
-      (selectedCompany === PRACTICE_COMPANY || p.company === selectedCompany) &&
-      (selectedArea === PRACTICE_AREA || AREA_DIRECTIONS[selectedArea]?.includes(p.direction))
+    const filtered = applyFiltersExcept(PRACTICES,
+      { preparation: selectedPreparation, course: selectedCourse, company: selectedCompany, direction: selectedDirection },
+      'direction'
     );
-    const directions = [...new Set(filtered.map(p => p.direction))].sort((a, b) => sortWithAllFirst(a, b, PRACTICE_DIRECTION));
-    
-    if (selectedArea !== PRACTICE_AREA) {
-      return [PRACTICE_DIRECTION, ...availableDirectionsByArea.filter(d => directions.includes(d))];
-    }
-    return directions;
-  }, [selectedSheet, selectedCompany, selectedArea, availableDirectionsByArea]);
+    return [ALL_DIRECTION, ...new Set(filtered.map(p => p.direction))].sort((a, b) => sortWithAllFirst(a, b, ALL_DIRECTION));
+  }, [selectedPreparation, selectedCourse, selectedCompany]);
 
-  const handleAreaChange = (val) => {
-    setSelectedArea(val);
-    setSelectedDirection(PRACTICE_DIRECTION);
-  };
+  // === АВТОСБРОС невалидных выборов ===
+  useEffect(() => {
+    if (!availablePreparations.includes(selectedPreparation)) setSelectedPreparation(ALL_PREPARATION);
+  }, [availablePreparations, selectedPreparation]);
 
+  useEffect(() => {
+    if (!availableCourses.includes(selectedCourse)) setSelectedCourse(ALL_COURSE);
+  }, [availableCourses, selectedCourse]);
+
+  useEffect(() => {
+    if (!availableCompanies.includes(selectedCompany)) setSelectedCompany(ALL_COMPANY);
+  }, [availableCompanies, selectedCompany]);
+
+  useEffect(() => {
+    if (!availableDirections.includes(selectedDirection)) setSelectedDirection(ALL_DIRECTION);
+  }, [availableDirections, selectedDirection]);
+
+  // === ФИНАЛЬНАЯ ФИЛЬТРАЦИЯ СПИСКА ===
   const filteredPractices = useMemo(() => {
     return PRACTICES.filter(p => {
-      const matchArea = selectedArea === PRACTICE_AREA || AREA_DIRECTIONS[selectedArea]?.includes(p.direction);
-      const matchSheet = selectedSheet === PRACTICE_SHEET || p.sheet === selectedSheet;
-      const matchCompany = selectedCompany === PRACTICE_COMPANY || p.company === selectedCompany;
-      const matchDirection = selectedDirection === PRACTICE_DIRECTION || p.direction === selectedDirection;
-      const matchSearch = searchQuery === '' || 
-        p.topic.toLowerCase().includes(searchQuery.toLowerCase()) || 
+      const matchPreparation = selectedPreparation === ALL_PREPARATION || p.preparation === selectedPreparation;
+      const matchCourse = selectedCourse === ALL_COURSE || p.course === selectedCourse;
+      const matchCompany = selectedCompany === ALL_COMPANY || p.company === selectedCompany;
+      const matchDirection = selectedDirection === ALL_DIRECTION || p.direction === selectedDirection;
+      const matchSearch = searchQuery === '' ||
+        p.topic.toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.company.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchArea && matchSheet && matchCompany && matchDirection && matchSearch;
+      return matchPreparation && matchCourse && matchCompany && matchDirection && matchSearch;
     });
-  }, [selectedArea, selectedSheet, selectedCompany, selectedDirection, searchQuery]);
+  }, [selectedPreparation, selectedCourse, selectedCompany, selectedDirection, searchQuery]);
 
+  // === СТАТИСТИКА ДЛЯ ДАШБОРДА ===
   const stats = useMemo(() => {
     const total = filteredPractices.length;
     const companies = new Set(filteredPractices.map(p => p.company)).size;
-    
+    const courses = new Set(filteredPractices.map(p => p.course)).size;
+
     const directionCounts = {};
     filteredPractices.forEach(p => {
       directionCounts[p.direction] = (directionCounts[p.direction] || 0) + 1;
     });
-    
+
     const topDirections = Object.entries(directionCounts)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 2)
       .map(([name, count]) => ({ name, count }));
 
-    return { total, companies, topDirections };
+    return { total, companies, courses, topDirections };
   }, [filteredPractices]);
 
-  const isFiltered = selectedArea !== PRACTICE_AREA || selectedSheet !== PRACTICE_SHEET || selectedCompany !== PRACTICE_COMPANY || selectedDirection !== PRACTICE_DIRECTION || searchQuery !== '';
+  const isFiltered =
+    selectedPreparation !== ALL_PREPARATION ||
+    selectedCourse !== ALL_COURSE ||
+    selectedCompany !== ALL_COMPANY ||
+    selectedDirection !== ALL_DIRECTION ||
+    searchQuery !== '';
 
   const handleReset = () => {
-    setSelectedArea(PRACTICE_AREA);
-    setSelectedSheet(PRACTICE_SHEET);
-    setSelectedCompany(PRACTICE_COMPANY);
-    setSelectedDirection(PRACTICE_DIRECTION);
+    setSelectedPreparation(ALL_PREPARATION);
+    setSelectedCourse(ALL_COURSE);
+    setSelectedCompany(ALL_COMPANY);
+    setSelectedDirection(ALL_DIRECTION);
     setSearchQuery('');
   };
 
@@ -261,34 +299,14 @@ export default function InternshipPlatform() {
       {/* Hero */}
       <div className="mb-8 text-center">
         <h2 className="text-3xl md:text-4xl font-bold text-tusur-blue tracking-tight mb-4">Дашборд практик ТУСУР</h2>
-        <p className="text-slate-500 max-w-2xl mx-auto">Аналитическая панель баз практик. Фильтры синхронизированы: выбор одного параметра автоматически сужает варианты в остальных, а диаграммы обновляются в реальном времени.</p>
+        <p className="text-slate-500 max-w-2xl mx-auto">
+          Аналитическая панель баз практик. Все 4 фильтра синхронизированы: выбор в одном автоматически сужает варианты в остальных.
+        </p>
       </div>
 
-      {/* Controls Panel - Sticky */}
+      {/* Controls Panel */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-8 lg:sticky lg:top-24 lg:z-30">
-        <div className="flex flex-col lg:flex-row gap-6 items-stretch">
-          
-          {/* Область практики */}
-          <div className="flex-1 flex flex-col">
-            <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2 h-6">
-              <Layers className="text-tusur-purple w-4 h-4 flex-shrink-0" />
-              Область практики
-            </label>
-            <div className="relative flex-1 flex items-center">
-              <select
-                value={selectedArea}
-                onChange={(e) => handleAreaChange(e.target.value)}
-                className="w-full h-12 appearance-none bg-slate-50 border border-slate-200 text-slate-900 text-sm rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-tusur-blue px-4 pr-10 font-sans transition-all cursor-pointer"
-              >
-                <option value={PRACTICE_AREA}>Все области</option>
-                <option value="Документооборот">Документооборот</option>
-                <option value="Инновационная деятельность">Инновационная деятельность</option>
-                <option value="Программирование">Программирование</option>
-                <option value="Робототехника">Робототехника</option>
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
-            </div>
-          </div>
+        <div className="flex flex-col lg:flex-row gap-4 items-stretch">
 
           {/* Направление подготовки */}
           <div className="flex-1 flex flex-col">
@@ -298,12 +316,32 @@ export default function InternshipPlatform() {
             </label>
             <div className="relative flex-1 flex items-center">
               <select
-                value={selectedSheet}
-                onChange={(e) => setSelectedSheet(e.target.value)}
+                value={selectedPreparation}
+                onChange={(e) => setSelectedPreparation(e.target.value)}
                 className="w-full h-12 appearance-none bg-slate-50 border border-slate-200 text-slate-900 text-sm rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-tusur-blue px-4 pr-10 font-sans transition-all cursor-pointer"
               >
-                {availableSheets.map(sheet => (
-                  <option key={sheet} value={sheet}>{sheet}</option>
+                {availablePreparations.map(prep => (
+                  <option key={prep} value={prep}>{prep}</option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Курс */}
+          <div className="flex-1 flex flex-col">
+            <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2 h-6">
+              <Layers className="text-tusur-purple w-4 h-4 flex-shrink-0" />
+              Курс
+            </label>
+            <div className="relative flex-1 flex items-center">
+              <select
+                value={selectedCourse}
+                onChange={(e) => setSelectedCourse(e.target.value)}
+                className="w-full h-12 appearance-none bg-slate-50 border border-slate-200 text-slate-900 text-sm rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-tusur-blue px-4 pr-10 font-sans transition-all cursor-pointer"
+              >
+                {availableCourses.map(c => (
+                  <option key={c} value={c}>{c}</option>
                 ))}
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
@@ -322,8 +360,8 @@ export default function InternshipPlatform() {
                 onChange={(e) => setSelectedCompany(e.target.value)}
                 className="w-full h-12 appearance-none bg-slate-50 border border-slate-200 text-slate-900 text-sm rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-tusur-blue px-4 pr-10 font-sans transition-all cursor-pointer"
               >
-                {availableCompanies.map(company => (
-                  <option key={company} value={company}>{company}</option>
+                {availableCompanies.map(c => (
+                  <option key={c} value={c}>{c}</option>
                 ))}
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
@@ -342,16 +380,16 @@ export default function InternshipPlatform() {
                 onChange={(e) => setSelectedDirection(e.target.value)}
                 className="w-full h-12 appearance-none bg-slate-50 border border-slate-200 text-slate-900 text-sm rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-tusur-blue px-4 pr-10 font-sans transition-all cursor-pointer"
               >
-                {availableDirections.map(dir => (
-                  <option key={dir} value={dir}>{dir}</option>
+                {availableDirections.map(d => (
+                  <option key={d} value={d}>{d}</option>
                 ))}
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
             </div>
           </div>
 
-          {/* Поиск по теме */}
-          <div className="lg:w-72 flex flex-col">
+          {/* Поиск */}
+          <div className="lg:w-64 flex flex-col">
             <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2 h-6">
               <Search className="text-tusur-purple w-4 h-4 flex-shrink-0" />
               Тема практики
@@ -359,7 +397,7 @@ export default function InternshipPlatform() {
             <div className="relative flex-1 flex items-center">
               <input
                 type="text"
-                placeholder="Поиск по теме или предприятию..."
+                placeholder="Поиск..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full h-12 bg-slate-50 border border-slate-200 text-slate-900 text-sm rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-tusur-blue px-4 pl-10 font-sans transition-all"
@@ -372,13 +410,13 @@ export default function InternshipPlatform() {
 
       {/* Results Count & Reset */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
-        <h3 className="text-lg font-semibold text-slate-900 font-sans">
+        <h3 className="text-lg font-semibold text-slate-900">
           Найдено практик: <span className="text-tusur-blue font-bold">{filteredPractices.length}</span>
         </h3>
         {isFiltered && (
           <button
             onClick={handleReset}
-            className="text-sm text-tusur-purple hover:text-tusur-blue font-semibold flex items-center gap-1 transition-colors font-sans self-start sm:self-auto"
+            className="text-sm text-tusur-purple hover:text-tusur-blue font-semibold flex items-center gap-1 transition-colors self-start sm:self-auto"
           >
             <X className="w-4 h-4" />
             Сбросить фильтры
@@ -388,10 +426,10 @@ export default function InternshipPlatform() {
 
       {/* Dashboard & List Layout */}
       <div className="flex flex-col lg:flex-row gap-8 items-start lg:pb-24">
-        
-        {/* Left Sidebar: Dynamic Dashboard Charts */}
+
+        {/* Left Sidebar: Dashboard */}
         <aside className="w-full lg:w-80 flex flex-col gap-6 flex-shrink-0 lg:sticky lg:top-48 lg:z-20">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center transition-all hover:shadow-md">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center hover:shadow-md transition-all">
             <div className="p-3 bg-tusur-blue/10 rounded-xl mb-3">
               <Layers className="text-tusur-blue w-6 h-6" />
             </div>
@@ -399,12 +437,20 @@ export default function InternshipPlatform() {
             <p className="text-3xl font-bold text-slate-800 mt-1">{stats.total}</p>
           </div>
 
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center transition-all hover:shadow-md">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center hover:shadow-md transition-all">
             <div className="p-3 bg-tusur-purple/10 rounded-xl mb-3">
               <Building2 className="text-tusur-purple w-6 h-6" />
             </div>
             <p className="text-sm text-slate-500 font-medium">Предприятий-партнёров</p>
             <p className="text-3xl font-bold text-slate-800 mt-1">{stats.companies}</p>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center hover:shadow-md transition-all">
+            <div className="p-3 bg-tusur-green/10 rounded-xl mb-3">
+              <GraduationCap className="text-tusur-green w-6 h-6" />
+            </div>
+            <p className="text-sm text-slate-500 font-medium">Курсов в выборке</p>
+            <p className="text-3xl font-bold text-slate-800 mt-1">{stats.courses}</p>
           </div>
 
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -419,13 +465,11 @@ export default function InternshipPlatform() {
                 return (
                   <div key={dir.name}>
                     <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-slate-600 font-medium truncate pr-2" title={dir.name}>
-                        {dir.name}
-                      </span>
+                      <span className="text-slate-600 font-medium truncate pr-2" title={dir.name}>{dir.name}</span>
                       <span className="text-slate-800 font-bold flex-shrink-0">{dir.count}</span>
                     </div>
                     <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-                      <motion.div 
+                      <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${percentage}%` }}
                         transition={{ duration: 0.6, ease: "easeOut", delay: index * 0.1 }}
@@ -436,7 +480,7 @@ export default function InternshipPlatform() {
                 );
               })}
               {stats.topDirections.length === 0 && (
-                <p className="text-sm text-slate-400 text-center py-4">Нет данных для отображения</p>
+                <p className="text-sm text-slate-400 text-center py-4">Нет данных</p>
               )}
             </div>
           </div>
@@ -461,32 +505,38 @@ export default function InternshipPlatform() {
                       <div className="absolute top-4 right-4 opacity-10 group-hover:opacity-20 transition-opacity">
                         <FileText className="w-24 h-24 text-tusur-blue" />
                       </div>
-                      
-                      <div className="flex justify-between items-start mb-3 relative z-10">
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-tusur-lightBlue/20 text-tusur-blue font-sans">
+
+                      <div className="flex flex-wrap gap-2 mb-3 relative z-10">
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-tusur-lightBlue/20 text-tusur-blue">
                           {practice.sheet}
                         </span>
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-tusur-purple/10 text-tusur-purple font-sans">
-                          {practice.direction}
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-tusur-green/10 text-tusur-green">
+                          {practice.course}
                         </span>
                       </div>
-                      
-                      <h3 className="text-lg font-bold text-slate-900 mb-3 line-clamp-2 font-sans leading-tight relative z-10">
+
+                      <h3 className="text-lg font-bold text-slate-900 mb-3 line-clamp-2 leading-tight relative z-10">
                         {practice.topic}
                       </h3>
-                      
+
                       <div className="flex flex-col gap-2 relative z-10">
                         <div className="flex items-center gap-2 text-slate-600">
                           <Building2 className="w-4 h-4 flex-shrink-0 text-tusur-green" />
-                          <span className="text-sm font-medium font-sans truncate">{practice.company}</span>
+                          <span className="text-sm font-medium truncate">{practice.company}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-slate-500">
+                          <Briefcase className="w-4 h-4 flex-shrink-0 text-tusur-purple" />
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-tusur-purple/10 text-tusur-purple">
+                            {practice.direction}
+                          </span>
                         </div>
                       </div>
                     </div>
 
                     <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end">
-                      <button className="inline-flex items-center gap-2 bg-white hover:bg-slate-100 text-tusur-blue border border-slate-200 text-sm font-semibold px-4 py-2 rounded-xl transition-all duration-200 shadow-sm hover:shadow-md font-sans">
+                      <button className="inline-flex items-center gap-2 bg-white hover:bg-slate-100 text-tusur-blue border border-slate-200 text-sm font-semibold px-4 py-2 rounded-xl transition-all duration-200 shadow-sm hover:shadow-md">
                         Подробнее
-                        <svg className="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                       </button>
                     </div>
                   </motion.div>
@@ -501,8 +551,8 @@ export default function InternshipPlatform() {
                 <div className="w-16 h-16 bg-tusur-lightBlue/20 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Search className="w-8 h-8 text-tusur-blue" />
                 </div>
-                <h3 className="text-lg font-semibold text-slate-900 mb-2 font-sans">Практики не найдены</h3>
-                <p className="text-slate-500 max-w-md mx-auto font-sans">
+                <h3 className="text-lg font-semibold text-slate-900 mb-2">Практики не найдены</h3>
+                <p className="text-slate-500 max-w-md mx-auto">
                   Попробуйте изменить параметры фильтрации или нажмите «Сбросить фильтры».
                 </p>
               </motion.div>
