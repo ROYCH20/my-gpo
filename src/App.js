@@ -26,28 +26,30 @@ function Shell() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans">
-      {/* === Единая навигационная панель: три зоны на любой ширине === */}
+      {/* === Навигационная панель: 3 зоны через grid, центр всегда по центру экрана === */}
       <header className="bg-tusur-blue text-white shadow-lg sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-16 lg:h-20 gap-2 sm:gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-14 sm:h-16 lg:h-20 gap-2 sm:gap-4">
 
-            {/* ЗОНА 1: логотип слева */}
-            <a
-              href="https://tusur.ru"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-shrink-0"
-              aria-label="Сайт ТУСУР"
-            >
-              <img
-                src="/logo.svg"
-                alt="ТУСУР"
-                className="h-7 sm:h-9 lg:h-12 w-auto max-w-[110px] sm:max-w-[140px] lg:max-w-none"
-              />
-            </a>
+            {/* ЗОНА 1: логотип слева (сжимается на узких экранах) */}
+            <div className="min-w-0">
+              <a
+                href="https://tusur.ru"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block max-w-full"
+                aria-label="Сайт ТУСУР"
+              >
+                <img
+                  src="/logo.svg"
+                  alt="ТУСУР"
+                  className="h-7 sm:h-9 lg:h-12 w-auto max-w-full"
+                />
+              </a>
+            </div>
 
-            {/* ЗОНА 2: навигация по центру */}
-            <nav className="flex items-center gap-0.5 sm:gap-1 lg:gap-2 bg-white/10 backdrop-blur-sm rounded-lg sm:rounded-xl p-0.5 sm:p-1 flex-shrink-0">
+            {/* ЗОНА 2: навигация строго по центру */}
+            <nav className="justify-self-center flex items-center gap-0.5 sm:gap-1 lg:gap-2 bg-white/10 backdrop-blur-sm rounded-lg sm:rounded-xl p-0.5 sm:p-1">
               <button
                 onClick={() => setActiveSection('dashboard')}
                 className={`px-2 sm:px-3 lg:px-5 py-1.5 sm:py-2 lg:py-2.5 rounded-md sm:rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1 sm:gap-2 ${
@@ -81,7 +83,7 @@ function Shell() {
             </nav>
 
             {/* ЗОНА 3: авторизация справа */}
-            <div className="flex-shrink-0 flex justify-end">
+            <div className="min-w-0 flex justify-end">
               {!authReady ? (
                 <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/20 animate-pulse" />
               ) : session ? (
