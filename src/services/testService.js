@@ -7,6 +7,12 @@ export const DIRECTIONS = [
   'Мехатроника и робототехника',
 ];
 
+export const QUESTION_TYPES = [
+  { value: 'choice', label: 'С вариантами ответов' },
+  { value: 'text', label: 'Текстовый ответ' },
+  { value: 'link', label: 'Ссылка на соц. сеть' },
+];
+
 // === Вопросы с вариантами ===
 export async function fetchTestQuestions() {
   const { data, error } = await supabase
@@ -77,7 +83,7 @@ export async function updateProgram(id, patch) {
   if (error) throw error;
 }
 
-// === Попытки прохождения (пишутся для гостей и авторизованных) ===
+// === Попытки прохождения ===
 export async function submitTestResult({ userId, participantName, answers }) {
   const { data: sub, error } = await supabase
     .from('test_submissions')
@@ -113,7 +119,7 @@ export async function deleteSubmission(id) {
   if (error) throw error;
 }
 
-// === Подсчёт результата: учитываются только вопросы с вариантами ===
+// === Подсчёт результата: только вопросы с вариантами ===
 export function computeWinner(answers) {
   const choice = (answers ?? []).filter(a => (a.question_type ?? 'choice') === 'choice');
   const counts = {};
@@ -125,10 +131,10 @@ export function computeWinner(answers) {
   return { winner, counts };
 }
 
-// Текстовые ответы (контакты) попытки
+// Контактные ответы (текст + ссылки на соц. сети)
 export const getTextAnswers = (sub) =>
   (sub.test_submission_answers ?? [])
-    .filter(a => a.question_type === 'text' && a.option_text && a.option_text.trim())
+    .filter(a => (a.question_type === 'text' || a.question_type === 'link') && a.option_text && a.option_text.trim())
     .map(a => a.option_text.trim());
 
 export const formatDateRu = (iso) =>

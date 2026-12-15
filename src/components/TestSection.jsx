@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ClipboardList, ChevronRight, Loader2, RefreshCw, Settings2, Users,
-  ExternalLink, AlertTriangle, CheckCircle2, X
+  ExternalLink, AlertTriangle, CheckCircle2, X, Link2, Type
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -24,7 +24,7 @@ export default function TestSection() {
   const [programs, setPrograms] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [phase, setPhase] = useState('intro'); // intro | running
+  const [phase, setPhase] = useState('intro');
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState(null);
   const [textValue, setTextValue] = useState('');
@@ -35,8 +35,6 @@ export default function TestSection() {
 
   const [showEditor, setShowEditor] = useState(false);
   const [showResults, setShowResults] = useState(false);
-
-  // Тост в дизайне сайта вместо красного баннера
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
@@ -75,24 +73,28 @@ export default function TestSection() {
   const handleNext = async () => {
     const q = questions[current];
     if (!q) return;
+    const isChoice = q.question_type === 'choice';
+    if (isChoice && !selected) return;
 
-    const nextAnswers = q.question_type === 'text'
-      ? [...answers, {
-          question_id: q.id,
-          option_id: null,
-          direction: '',
-          question_type: 'text',
-          question_text: q.title,
-          option_text: textValue.trim(),
-        }]
-      : [...answers, {
+    const answer = isChoice
+      ? {
           question_id: q.id,
           option_id: selected.id,
           direction: selected.direction,
           question_type: 'choice',
           question_text: q.title,
           option_text: selected.text,
-        }];
+        }
+      : {
+          question_id: q.id,
+          option_id: null,
+          direction: '',
+          question_type: q.question_type,
+          question_text: q.title,
+          option_text: textValue.trim(),
+        };
+
+    const nextAnswers = [...answers, answer];
 
     if (current + 1 < questions.length) {
       setAnswers(nextAnswers);
@@ -102,7 +104,6 @@ export default function TestSection() {
       return;
     }
 
-    // Завершение: подсчёт + сохранение
     const { winner, counts } = computeWinner(nextAnswers);
     const program = programs.find(p => p.direction === winner) || { direction: winner, result_text: '', link_url: '' };
     setResult({ direction: winner, counts, program });
@@ -120,7 +121,6 @@ export default function TestSection() {
         answers: nextAnswers,
       });
     } catch (e) {
-      // Студенты и гости не видят ничего; сотрудник получает тост
       console.warn('Результат не сохранён:', e);
       if (isStaff) {
         setToast({ text: 'Не удалось сохранить результат в базе: ' + (e.message || '') });
@@ -140,7 +140,8 @@ export default function TestSection() {
   }
 
   const question = questions[current];
-  const canNext = question ? (question.question_type === 'text' ? true : !!selected) : false;
+  const isChoice = question?.question_type === 'choice';
+  const canNext = question ? (isChoice ? !!selected : true) : false;
 
   return (
     <div className="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 w-full">
@@ -182,7 +183,7 @@ export default function TestSection() {
               <p className="text-sm text-slate-500">
                 Каждый вариант ответа связан с одним из 4 направлений подготовки.
                 В конце мы покажем направление, которое вы выбирали чаще всего.
-                Часть вопросов может быть со свободным ответом (например, контакты).
+                Часть вопросов — со свободным ответом или ссылкой на соц. сеть (например, контакты).
               </p>
             </div>
           </div>
@@ -232,15 +233,7 @@ export default function TestSection() {
 
           <h3 className="text-lg sm:text-xl font-bold text-slate-900 mb-6">{question.title}</h3>
 
-          {question.question_type === 'text' ? (
-            <textarea
-              value={textValue}
-              onChange={(e) => setTextValue(e.target.value)}
-              rows={3}
-              placeholder="Введите ответ (например, email или телефон)"
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-transparent text-sm sm:text-base mb-8"
-            />
-          ) : (
+          {isChoice ? (
             <div className="space-y-3 mb-8">
               {question.test_options.map(opt => (
                 <button
@@ -255,6 +248,32 @@ export default function TestSection() {
                   {opt.text}
                 </button>
               ))}
+            </div>
+          ) : question.question_type === 'link' ? (
+            <div className="mb-8">
+              <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
+                <Link2 className="w-3.5 h-3.5" /> Ссылка на профиль в соц. сети или ник
+              </div>
+              <input
+                type="text"
+                value={textValue}
+                onChange={(e) => setTextValue(e.target.value)}
+                placeholder="https://vk.com/... или @username"
+                className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-transparent text-sm sm:text-base"
+              />
+            </div>
+          ) : (
+            <div className="mb-8">
+              <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
+                <Type className="w-3.5 h-3.5" /> Свободный текстовый ответ
+              </div>
+              <textarea
+                value={textValue}
+                onChange={(e) => setTextValue(e.target.value)}
+                rows={3}
+                placeholder="Введите ответ (например, email или телефон)"
+                className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-transparent text-sm sm:text-base"
+              />
             </div>
           )}
 

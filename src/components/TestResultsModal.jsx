@@ -5,13 +5,16 @@ import {
   fetchSubmissions, deleteSubmission, computeWinner, formatDateRu, getTextAnswers
 } from '../services/testService';
 import { directionBadgeClass } from './TestSection';
+import Linkified from './Linkified';
+import ConfirmModal from './ConfirmModal';
 
 export default function TestResultsModal({ open, onClose }) {
   const [subs, setSubs] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -27,17 +30,18 @@ export default function TestResultsModal({ open, onClose }) {
 
   useEffect(() => { if (open) load(); }, [open, load]);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Удалить попытку участника вместе со всеми ответами?')) return;
+  const runDelete = async () => {
+    if (!confirmId || busy) return;
     setBusy(true);
     try {
-      await deleteSubmission(id);
-      setSubs(list => list.filter(s => s.id !== id));
+      await deleteSubmission(confirmId);
+      setSubs(list => list.filter(s => s.id !== confirmId));
       setError('');
     } catch (e) {
       setError('Не удалось удалить попытку: ' + (e.message || ''));
     } finally {
       setBusy(false);
+      setConfirmId(null);
     }
   };
 
@@ -96,11 +100,13 @@ export default function TestResultsModal({ open, onClose }) {
                         <div className="flex items-center gap-2 flex-shrink-0 min-w-0">
                           {contacts.length > 0 && (
                             <span
-                              className="hidden md:inline-flex items-center gap-1 text-xs text-slate-500 max-w-[220px] truncate"
+                              className="hidden md:flex items-center gap-1 text-xs text-slate-500 max-w-[220px] min-w-0"
                               title={contacts.join(' · ')}
                             >
                               <Mail className="w-3.5 h-3.5 flex-shrink-0" />
-                              {contacts.join(' · ')}
+                              <span className="truncate">
+                                <Linkified text={contacts.join(' · ')} />
+                              </span>
                             </span>
                           )}
                           {winner && (
@@ -112,7 +118,7 @@ export default function TestResultsModal({ open, onClose }) {
                         </div>
                       </button>
                       <button
-                        onClick={() => handleDelete(sub.id)}
+                        onClick={() => setConfirmId(sub.id)}
                         disabled={busy}
                         className="px-3 text-red-600 hover:bg-red-50 transition-colors flex-shrink-0 disabled:opacity-50"
                         title="Удалить попытку"
@@ -131,23 +137,30 @@ export default function TestResultsModal({ open, onClose }) {
                           )}
                           {contacts.length > 0 && (
                             <span className="md:hidden inline-flex items-center gap-1 text-xs text-slate-500">
-                              <Mail className="w-3.5 h-3.5" /> {contacts.join(' · ')}
+                              <Mail className="w-3.5 h-3.5" />
+                              <Linkified text={contacts.join(' · ')} />
                             </span>
                           )}
                         </div>
                         {answers.map((a, i) => (
                           <div key={i} className="text-sm">
                             <p className="font-semibold text-slate-700">{i + 1}. {a.question_text}</p>
-                            {a.question_type === 'text' ? (
-                              <p className="text-slate-600 mt-0.5">
-                                Ответ: {a.option_text ? <span className="font-medium">{a.option_text}</span> : <span className="text-slate-400">— пропущено —</span>}
-                              </p>
-                            ) : (
+                            {a.question_type === 'choice' ? (
                               <p className="text-slate-600 mt-0.5">
                                 Ответ: {a.option_text}{' '}
                                 <span className={`inline-block text-xs font-bold px-2 py-0.5 rounded-lg ml-1 ${directionBadgeClass(a.direction)}`}>
                                   {a.direction}
                                 </span>
+                              </p>
+                            ) : (
+                              <p className="text-slate-600 mt-0.5">
+                                Ответ:{' '}
+                                {a.option_text
+                                  ? <span className="font-medium"><Linkified text={a.option_text} /></span>
+                                  : <span className="text-slate-400">— пропущено —</span>}
+                                {a.question_type === 'link' && (
+                                  <span className="ml-1 text-xs text-slate-400">(ссылка на соц. сеть)</span>
+                                )}
                               </p>
                             )}
                           </div>
@@ -162,5 +175,15 @@ export default function TestResultsModal({ open, onClose }) {
         </motion.div>
       )}
     </AnimatePresence>
+
+    <ConfirmModal
+      open={!!confirmId}
+      title="Удаление попытки"
+      message="Удалить попытку участника вместе со всеми ответами? Действие необратимо."
+      confirmLabel="Удалить"
+      busy={busy}
+      onConfirm={runDelete}
+      onClose={() => setConfirmId(null)}
+    />
   );
 }

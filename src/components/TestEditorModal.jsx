@@ -1,12 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Plus, Trash2, Loader2, Type, ListChecks } from 'lucide-react';
+import { X, Plus, Trash2, Loader2, Type, ListChecks, Link2 } from 'lucide-react';
 import {
-  DIRECTIONS, fetchTestQuestions, fetchPrograms,
+  DIRECTIONS, QUESTION_TYPES, fetchTestQuestions, fetchPrograms,
   createQuestion, updateQuestion, deleteQuestion,
   createOption, updateOption, deleteOption, updateProgram
 } from '../services/testService';
 import { directionBadgeClass } from './TestSection';
+import SelectDropdown from './SelectDropdown';
+import ConfirmModal from './ConfirmModal';
+
+const typeIcon = (t) =>
+  t === 'text' ? <Type className="w-4 h-4" />
+    : t === 'link' ? <Link2 className="w-4 h-4" />
+      : <ListChecks className="w-4 h-4" />;
 
 export default function TestEditorModal({ open, onClose }) {
   const [questions, setQuestions] = useState([]);
@@ -16,6 +23,10 @@ export default function TestEditorModal({ open, onClose }) {
   const [error, setError] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newType, setNewType] = useState('choice');
+  const [confirm, setConfirm] = useState(null); // { kind: 'question'|'option', id, qid?, label }
+
+  const directionOptions = DIRECTIONS.map(d => ({ value: d, label: d, badgeClass: directionBadgeClass(d) }));
+  const typeOptions = QUESTION_TYPES.map(t => ({ value: t.value, label: t.label }));
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -33,7 +44,6 @@ export default function TestEditorModal({ open, onClose }) {
 
   useEffect(() => { if (open) reload(); }, [open, reload]);
 
-  // Локальные патчи без перезагрузки редактора
   const patchQuestion = (id, patch) =>
     setQuestions(qs => qs.map(q => (q.id === id ? { ...q, ...patch } : q)));
 
@@ -45,7 +55,6 @@ export default function TestEditorModal({ open, onClose }) {
   const patchProgram = (id, patch) =>
     setPrograms(ps => ps.map(p => (p.id === id ? { ...p, ...patch } : p)));
 
-  // Тихий вызов БД: обновляем локальное состояние, редактор не перерисовывается целиком
   const commit = async (fn) => {
     try {
       setError('');
@@ -67,14 +76,6 @@ export default function TestEditorModal({ open, onClose }) {
     setBusy(false);
   };
 
-  const handleDeleteQuestion = async (id) => {
-    if (!window.confirm('Удалить вопрос вместе с вариантами?')) return;
-    setBusy(true);
-    const ok = await commit(() => deleteQuestion(id));
-    if (ok !== null) setQuestions(qs => qs.filter(q => q.id !== id));
-    setBusy(false);
-  };
-
   const handleAddOption = async (q) => {
     setBusy(true);
     const created = await commit(() =>
@@ -83,10 +84,21 @@ export default function TestEditorModal({ open, onClose }) {
     setBusy(false);
   };
 
-  const handleDeleteOption = async (q, oid) => {
+  const runConfirm = async () => {
+    if (!confirm || busy) return;
     setBusy(true);
-    const ok = await commit(() => deleteOption(oid));
-    if (ok !== null) patchQuestion(q.id, { test_options: q.test_options.filter(o => o.id !== oid) });
+    if (confirm.kind === 'question') {
+      const ok = await commit(() => deleteQuestion(confirm.id));
+      if (ok !== null) setQuestions(qs => qs.filter(q => q.id !== confirm.id));
+    } else {
+      const ok = await commit(() => deleteOption(confirm.id));
+      if (ok !== null) {
+        setQuestions(qs => qs.map(q => q.id !== confirm.qid
+          ? q
+          : { ...q, test_options: q.test_options.filter(o => o.id !== confirm.id) }));
+      }
+    }
+    setConfirm(null);
     setBusy(false);
   };
 
@@ -139,13 +151,11 @@ export default function TestEditorModal({ open, onClose }) {
                             }}
                             className="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
                           />
-                          <span className="pt-2 text-slate-400 flex-shrink-0" title={q.question_type === 'text' ? 'Текстовый ответ' : 'Выбор варианта'}>
-                            {q.question_type === 'text'
-                              ? <Type className="w-4 h-4" />
-                              : <ListChecks className="w-4 h-4" />}
+                          <span className="pt-2 text-slate-400 flex-shrink-0" title={QUESTION_TYPES.find(t => t.value === q.question_type)?.label}>
+                            {typeIcon(q.question_type)}
                           </span>
                           <button
-                            onClick={() => handleDeleteQuestion(q.id)}
+                            onClick={() => setConfirm({ kind: 'question', id: q.id, label: q.title })}
                             className="p-2.5 text-red-600 hover:bg-red-50 rounded-lg flex-shrink-0"
                             title="Удалить вопрос"
                           >
@@ -153,11 +163,7 @@ export default function TestEditorModal({ open, onClose }) {
                           </button>
                         </div>
 
-                        {q.question_type === 'text' ? (
-                          <p className="pl-6 text-xs text-slate-500">
-                            Вопрос со свободным текстовым ответом (подходит для сбора контактов). Ответы видны в списке участников.
-                          </p>
-                        ) : (
+                        {q.question_type === 'choice' ? (
                           <div className="space-y-2 pl-6">
                             {q.test_options.map(opt => (
                               <div key={opt.id} className="flex items-center gap-2">
@@ -173,21 +179,17 @@ export default function TestEditorModal({ open, onClose }) {
                                   }}
                                   className="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
                                 />
-                                {/* Селект направления: значение меняется сразу, без перезагрузки модалки */}
-                                <select
+                                <SelectDropdown
+                                  className="w-40 sm:w-56 flex-shrink-0"
                                   value={opt.direction}
-                                  onChange={(e) => {
-                                    const v = e.target.value;
+                                  options={directionOptions}
+                                  onChange={(v) => {
                                     patchOption(q.id, opt.id, { direction: v });
                                     commit(() => updateOption(opt.id, { direction: v }));
                                   }}
-                                  className={`px-2 py-2 border border-slate-300 rounded-lg text-xs font-semibold flex-shrink-0 max-w-[45%] sm:max-w-[220px] truncate ${directionBadgeClass(opt.direction)}`}
-                                  title={opt.direction}
-                                >
-                                  {DIRECTIONS.map(d => <option key={d} value={d}>{d}</option>)}
-                                </select>
+                                />
                                 <button
-                                  onClick={() => handleDeleteOption(q, opt.id)}
+                                  onClick={() => setConfirm({ kind: 'option', id: opt.id, qid: q.id, label: opt.text })}
                                   className="p-2 text-red-600 hover:bg-red-50 rounded-lg flex-shrink-0"
                                   title="Удалить вариант"
                                 >
@@ -203,7 +205,27 @@ export default function TestEditorModal({ open, onClose }) {
                               <Plus className="w-3.5 h-3.5" /> Добавить вариант
                             </button>
                           </div>
+                        ) : (
+                          <p className="pl-6 text-xs text-slate-500">
+                            {q.question_type === 'link'
+                              ? 'Вопрос со ссылкой на соц. сеть: участник оставляет ссылку или ник. В ответах участников она будет кликабельной.'
+                              : 'Вопрос со свободным текстовым ответом (подходит для сбора контактов). Ответы видны в списке участников.'}
+                          </p>
                         )}
+
+                        {/* Выбор формата вопроса — внизу карточки */}
+                        <div className="pl-0 sm:pl-6 flex flex-col sm:flex-row sm:items-center gap-2 border-t border-slate-100 pt-3">
+                          <span className="text-xs font-semibold text-slate-500 flex-shrink-0">Формат вопроса:</span>
+                          <SelectDropdown
+                            className="w-full sm:w-64"
+                            value={q.question_type}
+                            options={typeOptions}
+                            onChange={(v) => {
+                              patchQuestion(q.id, { question_type: v });
+                              commit(() => updateQuestion(q.id, { question_type: v }));
+                            }}
+                          />
+                        </div>
                       </div>
                     ))}
 
@@ -215,18 +237,16 @@ export default function TestEditorModal({ open, onClose }) {
                         className="flex-1 min-w-0 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
                         placeholder="Текст нового вопроса"
                       />
-                      <select
+                      <SelectDropdown
+                        className="w-full sm:w-56 flex-shrink-0"
                         value={newType}
-                        onChange={(e) => setNewType(e.target.value)}
-                        className="px-3 py-2.5 border border-slate-300 rounded-lg text-sm bg-white flex-shrink-0"
-                      >
-                        <option value="choice">С вариантами</option>
-                        <option value="text">Текстовый ответ</option>
-                      </select>
+                        options={typeOptions}
+                        onChange={setNewType}
+                      />
                       <button
                         type="submit"
                         disabled={busy || !newTitle.trim()}
-                        className="inline-flex items-center gap-2 bg-tusur-blue hover:bg-tusur-blue/90 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-all disabled:opacity-50 flex-shrink-0"
+                        className="inline-flex items-center justify-center gap-2 bg-tusur-blue hover:bg-tusur-blue/90 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-all disabled:opacity-50 flex-shrink-0"
                       >
                         <Plus className="w-4 h-4" /> Добавить
                       </button>
@@ -276,7 +296,7 @@ export default function TestEditorModal({ open, onClose }) {
                   </div>
 
                   <p className="text-xs text-slate-500">
-                    Изменения сохраняются при выходе из поля ввода или сразу при выборе направления.
+                    Изменения сохраняются при выходе из поля ввода или сразу при выборе в списках.
                     Редактор не перезагружается — можно спокойно работать дальше.
                   </p>
                 </>
@@ -286,5 +306,17 @@ export default function TestEditorModal({ open, onClose }) {
         </motion.div>
       )}
     </AnimatePresence>
+
+    <ConfirmModal
+      open={!!confirm}
+      title="Удаление"
+      message={confirm?.kind === 'question'
+        ? `Удалить вопрос «${confirm?.label ?? ''}» вместе с вариантами?`
+        : `Удалить вариант «${confirm?.label ?? ''}»?`}
+      confirmLabel="Удалить"
+      busy={busy}
+      onConfirm={runConfirm}
+      onClose={() => setConfirm(null)}
+    />
   );
 }
