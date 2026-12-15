@@ -295,11 +295,6 @@ export default function TestEditorModal({ open, onClose }) {
                       </div>
                     ))}
                   </div>
-
-                  <p className="text-xs text-slate-500">
-                    Изменения сохраняются при выходе из поля ввода или сразу при выборе в списках.
-                    Редактор не перезагружается — можно спокойно работать дальше.
-                  </p>
                 </>
               )}
             </div>

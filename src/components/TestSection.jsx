@@ -151,7 +151,7 @@ export default function TestSection() {
             Профориентационный тест
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Ответьте на {questions.length} вопросов — мы подскажем подходящую программу подготовки.
+            Ответьте на {questions.length} вопросов - мы подскажем подходящую программу подготовки.
           </p>
         </div>
         {isStaff && (
