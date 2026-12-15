@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { LogIn } from 'lucide-react';
+import { LogIn, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import InternshipPlatform from './components/InternshipPlatform';
 import ResumeBuilder from './components/ResumeBuilder';
+import TestSection from './components/TestSection';
 import LoadingScreen from './components/LoadingScreen';
 import AuthModal from './components/AuthModal';
 import AdminPanel from './components/AdminPanel';
@@ -24,65 +25,62 @@ function Shell() {
     return <LoadingScreen onComplete={() => setIsLoading(false)} />;
   }
 
+  const navButtons = [
+    {
+      id: 'dashboard',
+      label: 'Дашборд практик',
+      icon: (
+        <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+      ),
+    },
+    {
+      id: 'resume',
+      label: 'Создание резюме',
+      icon: (
+        <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      ),
+    },
+    {
+      id: 'test',
+      label: 'Пройти тест',
+      icon: <ClipboardList className="w-4 h-4 flex-shrink-0" />,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans">
-      {/* === Навигационная панель: 3 зоны через grid, центр всегда по центру экрана === */}
       <header className="bg-tusur-blue text-white shadow-lg sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8">
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-14 sm:h-16 lg:h-20 gap-2 sm:gap-4">
-
-            {/* ЗОНА 1: логотип слева (сжимается на узких экранах) */}
             <div className="min-w-0">
-              <a
-                href="https://tusur.ru"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block max-w-full"
-                aria-label="Сайт ТУСУР"
-              >
-                <img
-                  src="/logo.svg"
-                  alt="ТУСУР"
-                  className="h-7 sm:h-9 lg:h-12 w-auto max-w-full"
-                />
+              <a href="https://tusur.ru" target="_blank" rel="noopener noreferrer" className="block max-w-full" aria-label="Сайт ТУСУР">
+                <img src="/logo.svg" alt="ТУСУР" className="h-7 sm:h-9 lg:h-12 w-auto max-w-full" />
               </a>
             </div>
 
-            {/* ЗОНА 2: навигация строго по центру */}
             <nav className="justify-self-center flex items-center gap-0.5 sm:gap-1 lg:gap-2 bg-white/10 backdrop-blur-sm rounded-lg sm:rounded-xl p-0.5 sm:p-1">
-              <button
-                onClick={() => setActiveSection('dashboard')}
-                className={`px-2 sm:px-3 lg:px-5 py-1.5 sm:py-2 lg:py-2.5 rounded-md sm:rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1 sm:gap-2 ${
-                  activeSection === 'dashboard'
-                    ? 'bg-white text-tusur-blue shadow-md'
-                    : 'text-white hover:bg-white/20'
-                }`}
-                aria-label="Дашборд практик"
-                title="Дашборд практик"
-              >
-                <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                <span className="hidden md:inline whitespace-nowrap">Дашборд практик</span>
-              </button>
-              <button
-                onClick={() => setActiveSection('resume')}
-                className={`px-2 sm:px-3 lg:px-5 py-1.5 sm:py-2 lg:py-2.5 rounded-md sm:rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1 sm:gap-2 ${
-                  activeSection === 'resume'
-                    ? 'bg-white text-tusur-blue shadow-md'
-                    : 'text-white hover:bg-white/20'
-                }`}
-                aria-label="Создание резюме"
-                title="Создание резюме"
-              >
-                <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span className="hidden md:inline whitespace-nowrap">Создание резюме</span>
-              </button>
+              {navButtons.map(btn => (
+                <button
+                  key={btn.id}
+                  onClick={() => setActiveSection(btn.id)}
+                  className={`px-2 sm:px-3 lg:px-4 py-1.5 sm:py-2 lg:py-2.5 rounded-md sm:rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1 sm:gap-2 ${
+                    activeSection === btn.id
+                      ? 'bg-white text-tusur-blue shadow-md'
+                      : 'text-white hover:bg-white/20'
+                  }`}
+                  aria-label={btn.label}
+                  title={btn.label}
+                >
+                  {btn.icon}
+                  <span className="hidden lg:inline whitespace-nowrap">{btn.label}</span>
+                </button>
+              ))}
             </nav>
 
-            {/* ЗОНА 3: авторизация справа */}
             <div className="min-w-0 flex justify-end">
               {!authReady ? (
                 <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/20 animate-pulse" />
@@ -105,7 +103,9 @@ function Shell() {
       </header>
 
       <main className="flex-grow">
-        {activeSection === 'dashboard' ? <InternshipPlatform /> : <ResumeBuilder />}
+        {activeSection === 'dashboard' && <InternshipPlatform />}
+        {activeSection === 'resume' && <ResumeBuilder />}
+        {activeSection === 'test' && <TestSection />}
       </main>
 
       <footer className="bg-tusur-blue text-white py-8 sm:py-10 mt-12">
