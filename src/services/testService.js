@@ -11,23 +11,24 @@ export const DIRECTIONS = [
 export async function fetchTestQuestions() {
   const { data, error } = await supabase
     .from('test_questions')
-    .select('id, title, position, test_options(id, text, direction, position)')
+    .select('id, title, position, question_type, test_options(id, text, direction, position)')
     .order('position', { ascending: true });
   if (error) throw error;
   return (data ?? []).map(q => ({
     ...q,
+    question_type: q.question_type || 'choice',
     test_options: (q.test_options ?? []).sort((a, b) => a.position - b.position),
   }));
 }
 
-export async function createQuestion(title, position) {
+export async function createQuestion(title, position, questionType = 'choice') {
   const { data, error } = await supabase
     .from('test_questions')
-    .insert([{ title, position }])
+    .insert([{ title, position, question_type: questionType }])
     .select()
     .single();
   if (error) throw error;
-  return data;
+  return { ...data, question_type: data.question_type || 'choice', test_options: [] };
 }
 
 export async function updateQuestion(id, patch) {
@@ -76,7 +77,7 @@ export async function updateProgram(id, patch) {
   if (error) throw error;
 }
 
-// === Попытки прохождения ===
+// === Попытки прохождения (пишутся для гостей и авторизованных) ===
 export async function submitTestResult({ userId, participantName, answers }) {
   const { data: sub, error } = await supabase
     .from('test_submissions')
@@ -89,8 +90,9 @@ export async function submitTestResult({ userId, participantName, answers }) {
     submission_id: sub.id,
     question_id: a.question_id ?? null,
     question_text: a.question_text,
-    option_text: a.option_text,
-    direction: a.direction,
+    option_text: a.option_text ?? '',
+    direction: a.direction ?? '',
+    question_type: a.question_type ?? 'choice',
   }));
   const { error: answersError } = await supabase.from('test_submission_answers').insert(rows);
   if (answersError) throw answersError;
@@ -100,20 +102,34 @@ export async function submitTestResult({ userId, participantName, answers }) {
 export async function fetchSubmissions() {
   const { data, error } = await supabase
     .from('test_submissions')
-    .select('id, user_id, participant_name, created_at, test_submission_answers(question_text, option_text, direction)')
+    .select('id, user_id, participant_name, created_at, test_submission_answers(question_text, option_text, direction, question_type)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return data ?? [];
 }
 
-// === Подсчёт результата: максимум голосов, при равенстве — порядок DIRECTIONS ===
+export async function deleteSubmission(id) {
+  const { error } = await supabase.from('test_submissions').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// === Подсчёт результата: учитываются только вопросы с вариантами ===
 export function computeWinner(answers) {
+  const choice = (answers ?? []).filter(a => (a.question_type ?? 'choice') === 'choice');
   const counts = {};
   DIRECTIONS.forEach(d => { counts[d] = 0; });
-  answers.forEach(a => { counts[a.direction] = (counts[a.direction] || 0) + 1; });
-  const winner = DIRECTIONS.slice().sort((a, b) => counts[b] - counts[a])[0];
+  choice.forEach(a => { counts[a.direction] = (counts[a.direction] || 0) + 1; });
+  const winner = choice.length
+    ? DIRECTIONS.slice().sort((a, b) => counts[b] - counts[a])[0]
+    : null;
   return { winner, counts };
 }
+
+// Текстовые ответы (контакты) попытки
+export const getTextAnswers = (sub) =>
+  (sub.test_submission_answers ?? [])
+    .filter(a => a.question_type === 'text' && a.option_text && a.option_text.trim())
+    .map(a => a.option_text.trim());
 
 export const formatDateRu = (iso) =>
   new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });

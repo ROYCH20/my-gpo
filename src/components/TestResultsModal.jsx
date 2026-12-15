@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Loader2, ChevronDown, Users } from 'lucide-react';
-import { fetchSubmissions, computeWinner, formatDateRu } from '../services/testService';
+import { X, Loader2, ChevronDown, Users, Trash2, Mail } from 'lucide-react';
+import {
+  fetchSubmissions, deleteSubmission, computeWinner, formatDateRu, getTextAnswers
+} from '../services/testService';
 import { directionBadgeClass } from './TestSection';
 
 export default function TestResultsModal({ open, onClose }) {
   const [subs, setSubs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(null);
 
   const load = useCallback(async () => {
@@ -23,6 +26,20 @@ export default function TestResultsModal({ open, onClose }) {
   }, []);
 
   useEffect(() => { if (open) load(); }, [open, load]);
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Удалить попытку участника вместе со всеми ответами?')) return;
+    setBusy(true);
+    try {
+      await deleteSubmission(id);
+      setSubs(list => list.filter(s => s.id !== id));
+      setError('');
+    } catch (e) {
+      setError('Не удалось удалить попытку: ' + (e.message || ''));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -61,41 +78,78 @@ export default function TestResultsModal({ open, onClose }) {
               {!loading && subs.map(sub => {
                 const answers = sub.test_submission_answers ?? [];
                 const { winner } = computeWinner(answers);
+                const contacts = getTextAnswers(sub);
                 const isOpen = expanded === sub.id;
                 return (
                   <div key={sub.id} className="border border-slate-200 rounded-xl mb-3 overflow-hidden">
-                    <button
-                      onClick={() => setExpanded(isOpen ? null : sub.id)}
-                      className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 transition-colors text-left"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 truncate">
-                          {sub.participant_name || 'Аноним'}
-                        </p>
-                        <p className="text-xs text-slate-500">{formatDateRu(sub.created_at)}</p>
-                      </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <span className={`hidden sm:inline-block text-xs font-bold px-2.5 py-1 rounded-lg ${directionBadgeClass(winner)}`}>
-                          {winner}
-                        </span>
-                        <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                      </div>
-                    </button>
+                    <div className="flex items-stretch">
+                      <button
+                        onClick={() => setExpanded(isOpen ? null : sub.id)}
+                        className="flex-1 min-w-0 flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 transition-colors text-left"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-slate-900 truncate">
+                            {sub.participant_name || 'Аноним'}
+                          </p>
+                          <p className="text-xs text-slate-500">{formatDateRu(sub.created_at)}</p>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0 min-w-0">
+                          {contacts.length > 0 && (
+                            <span
+                              className="hidden md:inline-flex items-center gap-1 text-xs text-slate-500 max-w-[220px] truncate"
+                              title={contacts.join(' · ')}
+                            >
+                              <Mail className="w-3.5 h-3.5 flex-shrink-0" />
+                              {contacts.join(' · ')}
+                            </span>
+                          )}
+                          {winner && (
+                            <span className={`hidden sm:inline-block text-xs font-bold px-2.5 py-1 rounded-lg ${directionBadgeClass(winner)}`}>
+                              {winner}
+                            </span>
+                          )}
+                          <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                        </div>
+                      </button>
+                      <button
+                        onClick={() => handleDelete(sub.id)}
+                        disabled={busy}
+                        className="px-3 text-red-600 hover:bg-red-50 transition-colors flex-shrink-0 disabled:opacity-50"
+                        title="Удалить попытку"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
 
                     {isOpen && (
                       <div className="px-4 pb-4 space-y-3 border-t border-slate-100 pt-3">
-                        <span className={`sm:hidden inline-block text-xs font-bold px-2.5 py-1 rounded-lg ${directionBadgeClass(winner)}`}>
-                          Результат: {winner}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {winner && (
+                            <span className={`inline-block text-xs font-bold px-2.5 py-1 rounded-lg sm:hidden ${directionBadgeClass(winner)}`}>
+                              Результат: {winner}
+                            </span>
+                          )}
+                          {contacts.length > 0 && (
+                            <span className="md:hidden inline-flex items-center gap-1 text-xs text-slate-500">
+                              <Mail className="w-3.5 h-3.5" /> {contacts.join(' · ')}
+                            </span>
+                          )}
+                        </div>
                         {answers.map((a, i) => (
                           <div key={i} className="text-sm">
                             <p className="font-semibold text-slate-700">{i + 1}. {a.question_text}</p>
-                            <p className="text-slate-600 mt-0.5">
-                              Ответ: {a.option_text}{' '}
-                              <span className={`inline-block text-xs font-bold px-2 py-0.5 rounded-lg ml-1 ${directionBadgeClass(a.direction)}`}>
-                                {a.direction}
-                              </span>
-                            </p>
+                            {a.question_type === 'text' ? (
+                              <p className="text-slate-600 mt-0.5">
+                                Ответ: {a.option_text ? <span className="font-medium">{a.option_text}</span> : <span className="text-slate-400">— пропущено —</span>}
+                              </p>
+                            ) : (
+                              <p className="text-slate-600 mt-0.5">
+                                Ответ: {a.option_text}{' '}
+                                <span className={`inline-block text-xs font-bold px-2 py-0.5 rounded-lg ml-1 ${directionBadgeClass(a.direction)}`}>
+                                  {a.direction}
+                                </span>
+                              </p>
+                            )}
                           </div>
                         ))}
                       </div>

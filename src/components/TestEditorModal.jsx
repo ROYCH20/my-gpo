@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Plus, Trash2, Loader2 } from 'lucide-react';
+import { X, Plus, Trash2, Loader2, Type, ListChecks } from 'lucide-react';
 import {
   DIRECTIONS, fetchTestQuestions, fetchPrograms,
   createQuestion, updateQuestion, deleteQuestion,
@@ -8,13 +8,14 @@ import {
 } from '../services/testService';
 import { directionBadgeClass } from './TestSection';
 
-export default function TestEditorModal({ open, onClose, onChanged }) {
+export default function TestEditorModal({ open, onClose }) {
   const [questions, setQuestions] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [newTitle, setNewTitle] = useState('');
+  const [newType, setNewType] = useState('choice');
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -32,26 +33,61 @@ export default function TestEditorModal({ open, onClose, onChanged }) {
 
   useEffect(() => { if (open) reload(); }, [open, reload]);
 
-  const run = async (fn) => {
+  // Локальные патчи без перезагрузки редактора
+  const patchQuestion = (id, patch) =>
+    setQuestions(qs => qs.map(q => (q.id === id ? { ...q, ...patch } : q)));
+
+  const patchOption = (qid, oid, patch) =>
+    setQuestions(qs => qs.map(q => q.id !== qid
+      ? q
+      : { ...q, test_options: q.test_options.map(o => (o.id === oid ? { ...o, ...patch } : o)) }));
+
+  const patchProgram = (id, patch) =>
+    setPrograms(ps => ps.map(p => (p.id === id ? { ...p, ...patch } : p)));
+
+  // Тихий вызов БД: обновляем локальное состояние, редактор не перерисовывается целиком
+  const commit = async (fn) => {
     try {
-      setBusy(true);
       setError('');
-      await fn();
-      await reload();
-      if (onChanged) onChanged();
+      return await fn();
     } catch (e) {
-      setError('Ошибка сохранения: ' + (e.message || ''));
-    } finally {
-      setBusy(false);
+      setError('Не удалось сохранить изменение: ' + (e.message || ''));
+      return null;
     }
   };
 
-  const handleAddQuestion = (e) => {
+  const handleAddQuestion = async (e) => {
     e.preventDefault();
     const title = newTitle.trim();
-    if (!title) return;
-    run(() => createQuestion(title, questions.length + 1));
+    if (!title || busy) return;
+    setBusy(true);
+    const created = await commit(() => createQuestion(title, questions.length + 1, newType));
+    if (created) setQuestions(qs => [...qs, created]);
     setNewTitle('');
+    setBusy(false);
+  };
+
+  const handleDeleteQuestion = async (id) => {
+    if (!window.confirm('Удалить вопрос вместе с вариантами?')) return;
+    setBusy(true);
+    const ok = await commit(() => deleteQuestion(id));
+    if (ok !== null) setQuestions(qs => qs.filter(q => q.id !== id));
+    setBusy(false);
+  };
+
+  const handleAddOption = async (q) => {
+    setBusy(true);
+    const created = await commit(() =>
+      createOption(q.id, 'Новый вариант ответа', DIRECTIONS[0], q.test_options.length + 1));
+    if (created) patchQuestion(q.id, { test_options: [...q.test_options, created] });
+    setBusy(false);
+  };
+
+  const handleDeleteOption = async (q, oid) => {
+    setBusy(true);
+    const ok = await commit(() => deleteOption(oid));
+    if (ok !== null) patchQuestion(q.id, { test_options: q.test_options.filter(o => o.id !== oid) });
+    setBusy(false);
   };
 
   return (
@@ -84,9 +120,9 @@ export default function TestEditorModal({ open, onClose, onChanged }) {
 
               {!loading && (
                 <>
-                  {/* Вопросы */}
                   <div className="space-y-4">
                     <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wide">Вопросы и варианты</h3>
+
                     {questions.map((q, qi) => (
                       <div key={q.id} className="border border-slate-200 rounded-xl p-4 space-y-3">
                         <div className="flex items-start gap-2">
@@ -95,14 +131,21 @@ export default function TestEditorModal({ open, onClose, onChanged }) {
                             type="text"
                             defaultValue={q.title}
                             onBlur={(e) => {
-                              if (e.target.value.trim() && e.target.value !== q.title) {
-                                run(() => updateQuestion(q.id, { title: e.target.value.trim() }));
+                              const v = e.target.value.trim();
+                              if (v && v !== q.title) {
+                                patchQuestion(q.id, { title: v });
+                                commit(() => updateQuestion(q.id, { title: v }));
                               }
                             }}
                             className="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
                           />
+                          <span className="pt-2 text-slate-400 flex-shrink-0" title={q.question_type === 'text' ? 'Текстовый ответ' : 'Выбор варианта'}>
+                            {q.question_type === 'text'
+                              ? <Type className="w-4 h-4" />
+                              : <ListChecks className="w-4 h-4" />}
+                          </span>
                           <button
-                            onClick={() => { if (window.confirm('Удалить вопрос вместе с вариантами?')) run(() => deleteQuestion(q.id)); }}
+                            onClick={() => handleDeleteQuestion(q.id)}
                             className="p-2.5 text-red-600 hover:bg-red-50 rounded-lg flex-shrink-0"
                             title="Удалить вопрос"
                           >
@@ -110,47 +153,61 @@ export default function TestEditorModal({ open, onClose, onChanged }) {
                           </button>
                         </div>
 
-                        <div className="space-y-2 pl-6">
-                          {q.test_options.map(opt => (
-                            <div key={opt.id} className="flex items-center gap-2">
-                              <input
-                                type="text"
-                                defaultValue={opt.text}
-                                onBlur={(e) => {
-                                  if (e.target.value.trim() && e.target.value !== opt.text) {
-                                    run(() => updateOption(opt.id, { text: e.target.value.trim() }));
-                                  }
-                                }}
-                                className="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
-                              />
-                              <select
-                                value={opt.direction}
-                                onChange={(e) => run(() => updateOption(opt.id, { direction: e.target.value }))}
-                                className={`px-2 py-2 border border-slate-300 rounded-lg text-xs font-semibold flex-shrink-0 max-w-[45%] sm:max-w-[220px] truncate ${directionBadgeClass(opt.direction)}`}
-                                title={opt.direction}
-                              >
-                                {DIRECTIONS.map(d => <option key={d} value={d}>{d}</option>)}
-                              </select>
-                              <button
-                                onClick={() => run(() => deleteOption(opt.id))}
-                                className="p-2 text-red-600 hover:bg-red-50 rounded-lg flex-shrink-0"
-                                title="Удалить вариант"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          ))}
-                          <button
-                            onClick={() => run(() => createOption(q.id, 'Новый вариант ответа', DIRECTIONS[0], q.test_options.length + 1))}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-tusur-blue hover:text-tusur-blue/80 px-2 py-1.5"
-                          >
-                            <Plus className="w-3.5 h-3.5" /> Добавить вариант
-                          </button>
-                        </div>
+                        {q.question_type === 'text' ? (
+                          <p className="pl-6 text-xs text-slate-500">
+                            Вопрос со свободным текстовым ответом (подходит для сбора контактов). Ответы видны в списке участников.
+                          </p>
+                        ) : (
+                          <div className="space-y-2 pl-6">
+                            {q.test_options.map(opt => (
+                              <div key={opt.id} className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  defaultValue={opt.text}
+                                  onBlur={(e) => {
+                                    const v = e.target.value.trim();
+                                    if (v && v !== opt.text) {
+                                      patchOption(q.id, opt.id, { text: v });
+                                      commit(() => updateOption(opt.id, { text: v }));
+                                    }
+                                  }}
+                                  className="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
+                                />
+                                {/* Селект направления: значение меняется сразу, без перезагрузки модалки */}
+                                <select
+                                  value={opt.direction}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    patchOption(q.id, opt.id, { direction: v });
+                                    commit(() => updateOption(opt.id, { direction: v }));
+                                  }}
+                                  className={`px-2 py-2 border border-slate-300 rounded-lg text-xs font-semibold flex-shrink-0 max-w-[45%] sm:max-w-[220px] truncate ${directionBadgeClass(opt.direction)}`}
+                                  title={opt.direction}
+                                >
+                                  {DIRECTIONS.map(d => <option key={d} value={d}>{d}</option>)}
+                                </select>
+                                <button
+                                  onClick={() => handleDeleteOption(q, opt.id)}
+                                  className="p-2 text-red-600 hover:bg-red-50 rounded-lg flex-shrink-0"
+                                  title="Удалить вариант"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ))}
+                            <button
+                              onClick={() => handleAddOption(q)}
+                              disabled={busy}
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-tusur-blue hover:text-tusur-blue/80 px-2 py-1.5 disabled:opacity-50"
+                            >
+                              <Plus className="w-3.5 h-3.5" /> Добавить вариант
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
 
-                    <form onSubmit={handleAddQuestion} className="flex gap-2">
+                    <form onSubmit={handleAddQuestion} className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"
                         value={newTitle}
@@ -158,6 +215,14 @@ export default function TestEditorModal({ open, onClose, onChanged }) {
                         className="flex-1 min-w-0 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
                         placeholder="Текст нового вопроса"
                       />
+                      <select
+                        value={newType}
+                        onChange={(e) => setNewType(e.target.value)}
+                        className="px-3 py-2.5 border border-slate-300 rounded-lg text-sm bg-white flex-shrink-0"
+                      >
+                        <option value="choice">С вариантами</option>
+                        <option value="text">Текстовый ответ</option>
+                      </select>
                       <button
                         type="submit"
                         disabled={busy || !newTitle.trim()}
@@ -168,7 +233,6 @@ export default function TestEditorModal({ open, onClose, onChanged }) {
                     </form>
                   </div>
 
-                  {/* Тексты результатов */}
                   <div className="space-y-4 border-t border-slate-200 pt-6">
                     <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wide">
                       Тексты результатов по направлениям
@@ -185,7 +249,8 @@ export default function TestEditorModal({ open, onClose, onChanged }) {
                             rows={3}
                             onBlur={(e) => {
                               if (e.target.value !== p.result_text) {
-                                run(() => updateProgram(p.id, { result_text: e.target.value }));
+                                patchProgram(p.id, { result_text: e.target.value });
+                                commit(() => updateProgram(p.id, { result_text: e.target.value }));
                               }
                             }}
                             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
@@ -198,7 +263,8 @@ export default function TestEditorModal({ open, onClose, onChanged }) {
                             defaultValue={p.link_url}
                             onBlur={(e) => {
                               if (e.target.value !== p.link_url) {
-                                run(() => updateProgram(p.id, { link_url: e.target.value }));
+                                patchProgram(p.id, { link_url: e.target.value });
+                                commit(() => updateProgram(p.id, { link_url: e.target.value }));
                               }
                             }}
                             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-tusur-blue focus:border-transparent"
@@ -210,7 +276,8 @@ export default function TestEditorModal({ open, onClose, onChanged }) {
                   </div>
 
                   <p className="text-xs text-slate-500">
-                    Изменения сохраняются автоматически при выходе из поля ввода (или сразу при выборе направления / добавлении / удалении).
+                    Изменения сохраняются при выходе из поля ввода или сразу при выборе направления.
+                    Редактор не перезагружается — можно спокойно работать дальше.
                   </p>
                 </>
               )}

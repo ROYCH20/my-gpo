@@ -2,11 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ClipboardList, ChevronRight, Loader2, RefreshCw, Settings2, Users,
-  ExternalLink, AlertTriangle, CheckCircle2
+  ExternalLink, AlertTriangle, CheckCircle2, X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
-  fetchTestQuestions, fetchPrograms, submitTestResult, computeWinner, DIRECTIONS
+  fetchTestQuestions, fetchPrograms, submitTestResult, computeWinner
 } from '../services/testService';
 import TestEditorModal from './TestEditorModal';
 import TestResultsModal from './TestResultsModal';
@@ -23,11 +23,11 @@ export default function TestSection() {
   const [questions, setQuestions] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
   const [phase, setPhase] = useState('intro'); // intro | running
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState(null);
+  const [textValue, setTextValue] = useState('');
   const [answers, setAnswers] = useState([]);
   const [participantName, setParticipantName] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -36,14 +36,23 @@ export default function TestSection() {
   const [showEditor, setShowEditor] = useState(false);
   const [showResults, setShowResults] = useState(false);
 
+  // Тост в дизайне сайта вместо красного баннера
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
   const reload = useCallback(async () => {
     try {
       const [q, p] = await Promise.all([fetchTestQuestions(), fetchPrograms()]);
       setQuestions(q);
       setPrograms(p);
-      setError('');
     } catch (e) {
-      setError('Не удалось загрузить тест: ' + (e.message || 'ошибка базы'));
+      console.error(e);
+      setToast({ text: 'Не удалось загрузить тест: ' + (e.message || 'ошибка базы') });
     } finally {
       setLoading(false);
     }
@@ -58,29 +67,42 @@ export default function TestSection() {
     setAnswers([]);
     setCurrent(0);
     setSelected(null);
+    setTextValue('');
     setResult(null);
     setPhase('running');
   };
 
   const handleNext = async () => {
-    if (!selected) return;
     const q = questions[current];
-    const nextAnswers = [...answers, {
-      question_id: q.id,
-      option_id: selected.id,
-      direction: selected.direction,
-      question_text: q.title,
-      option_text: selected.text,
-    }];
+    if (!q) return;
+
+    const nextAnswers = q.question_type === 'text'
+      ? [...answers, {
+          question_id: q.id,
+          option_id: null,
+          direction: '',
+          question_type: 'text',
+          question_text: q.title,
+          option_text: textValue.trim(),
+        }]
+      : [...answers, {
+          question_id: q.id,
+          option_id: selected.id,
+          direction: selected.direction,
+          question_type: 'choice',
+          question_text: q.title,
+          option_text: selected.text,
+        }];
 
     if (current + 1 < questions.length) {
       setAnswers(nextAnswers);
       setCurrent(current + 1);
       setSelected(null);
+      setTextValue('');
       return;
     }
 
-    // Завершение: подсчёт и сохранение
+    // Завершение: подсчёт + сохранение
     const { winner, counts } = computeWinner(nextAnswers);
     const program = programs.find(p => p.direction === winner) || { direction: winner, result_text: '', link_url: '' };
     setResult({ direction: winner, counts, program });
@@ -88,6 +110,7 @@ export default function TestSection() {
     setAnswers([]);
     setCurrent(0);
     setSelected(null);
+    setTextValue('');
 
     setSubmitting(true);
     try {
@@ -97,7 +120,11 @@ export default function TestSection() {
         answers: nextAnswers,
       });
     } catch (e) {
-      setError('Результат показан, но не сохранён в базе: ' + (e.message || ''));
+      // Студенты и гости не видят ничего; сотрудник получает тост
+      console.warn('Результат не сохранён:', e);
+      if (isStaff) {
+        setToast({ text: 'Не удалось сохранить результат в базе: ' + (e.message || '') });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -113,22 +140,10 @@ export default function TestSection() {
   }
 
   const question = questions[current];
+  const canNext = question ? (question.question_type === 'text' ? true : !!selected) : false;
 
   return (
     <div className="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 w-full">
-      {error && (
-        <div className="mb-6 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl">
-          <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-          <p className="text-sm text-red-700 flex-1">{error}</p>
-          <button onClick={reload} className="text-red-700 hover:text-red-900" title="Повторить">
-            <RefreshCw className="w-4 h-4" />
-          </button>
-          <button onClick={() => setError('')} className="text-red-700 hover:text-red-900">
-            <span className="text-lg leading-none">×</span>
-          </button>
-        </div>
-      )}
-
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="hero-title text-2xl sm:text-3xl font-bold text-tusur-blue tracking-tight">
@@ -139,7 +154,7 @@ export default function TestSection() {
           </p>
         </div>
         {isStaff && (
-          <div className="flex gap-2 flex-shrink-0">
+          <div className="flex gap-2 flex-shrink-0 flex-wrap">
             <button
               onClick={() => setShowEditor(true)}
               className="inline-flex items-center gap-2 bg-tusur-purple hover:bg-tusur-purple/90 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl transition-all shadow-sm hover:shadow-md"
@@ -166,7 +181,8 @@ export default function TestSection() {
               <h3 className="text-lg font-bold text-slate-900">Как это работает</h3>
               <p className="text-sm text-slate-500">
                 Каждый вариант ответа связан с одним из 4 направлений подготовки.
-                В конце теста мы покажем направление, которое вы выбирали чаще всего.
+                В конце мы покажем направление, которое вы выбирали чаще всего.
+                Часть вопросов может быть со свободным ответом (например, контакты).
               </p>
             </div>
           </div>
@@ -216,25 +232,35 @@ export default function TestSection() {
 
           <h3 className="text-lg sm:text-xl font-bold text-slate-900 mb-6">{question.title}</h3>
 
-          <div className="space-y-3 mb-8">
-            {question.test_options.map(opt => (
-              <button
-                key={opt.id}
-                onClick={() => setSelected(opt)}
-                className={`w-full text-left px-4 py-3.5 rounded-xl border-2 transition-all text-sm sm:text-base ${
-                  selected?.id === opt.id
-                    ? 'border-tusur-blue bg-tusur-lightBlue/10 text-slate-900 font-semibold'
-                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
-                }`}
-              >
-                {opt.text}
-              </button>
-            ))}
-          </div>
+          {question.question_type === 'text' ? (
+            <textarea
+              value={textValue}
+              onChange={(e) => setTextValue(e.target.value)}
+              rows={3}
+              placeholder="Введите ответ (например, email или телефон)"
+              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-tusur-blue focus:border-transparent text-sm sm:text-base mb-8"
+            />
+          ) : (
+            <div className="space-y-3 mb-8">
+              {question.test_options.map(opt => (
+                <button
+                  key={opt.id}
+                  onClick={() => setSelected(opt)}
+                  className={`w-full text-left px-4 py-3.5 rounded-xl border-2 transition-all text-sm sm:text-base ${
+                    selected?.id === opt.id
+                      ? 'border-tusur-blue bg-tusur-lightBlue/10 text-slate-900 font-semibold'
+                      : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                  }`}
+                >
+                  {opt.text}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="flex justify-between">
             <button
-              onClick={() => { setCurrent(c => Math.max(0, c - 1)); setSelected(null); }}
+              onClick={() => { setCurrent(c => Math.max(0, c - 1)); setSelected(null); setTextValue(''); }}
               disabled={current === 0}
               className="px-5 py-2.5 text-slate-600 hover:text-slate-800 font-semibold transition-colors disabled:opacity-40"
             >
@@ -242,7 +268,7 @@ export default function TestSection() {
             </button>
             <button
               onClick={handleNext}
-              disabled={!selected || submitting}
+              disabled={!canNext || submitting}
               className="inline-flex items-center gap-2 bg-tusur-blue hover:bg-tusur-blue/90 text-white font-semibold px-6 py-2.5 rounded-xl transition-all shadow-sm hover:shadow-md disabled:opacity-50"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronRight className="w-4 h-4" />}
@@ -270,9 +296,11 @@ export default function TestSection() {
                   <CheckCircle2 className="w-9 h-9 text-tusur-green" />
                 </div>
                 <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mb-2">Ваш результат</h3>
-                <span className={`inline-block text-sm font-bold px-3 py-1.5 rounded-lg mb-4 ${directionBadgeClass(result.direction)}`}>
-                  {result.direction}
-                </span>
+                {result.direction && (
+                  <span className={`inline-block text-sm font-bold px-3 py-1.5 rounded-lg mb-4 ${directionBadgeClass(result.direction)}`}>
+                    {result.direction}
+                  </span>
+                )}
                 <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-4 whitespace-pre-line">
                   {result.program.result_text || 'Текст результата для этого направления ещё не заполнен.'}
                 </p>
@@ -306,7 +334,28 @@ export default function TestSection() {
         )}
       </AnimatePresence>
 
-      <TestEditorModal open={showEditor} onClose={() => setShowEditor(false)} onChanged={reload} />
+      {/* Тост в дизайне сайта */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-32px)] max-w-md"
+          >
+            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-4 flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-tusur-purple flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-slate-700 flex-1">{toast.text}</p>
+              <button onClick={() => setToast(null)} className="text-slate-400 hover:text-slate-600 flex-shrink-0">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <TestEditorModal
+        open={showEditor}
+        onClose={() => { setShowEditor(false); reload(); }}
+      />
       <TestResultsModal open={showResults} onClose={() => setShowResults(false)} />
     </div>
   );
