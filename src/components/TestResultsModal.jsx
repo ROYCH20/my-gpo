@@ -46,6 +46,7 @@ export default function TestResultsModal({ open, onClose }) {
   };
 
   return (
+    <>
     <AnimatePresence>
       {open && (
         <motion.div
@@ -185,5 +186,6 @@ export default function TestResultsModal({ open, onClose }) {
       onConfirm={runDelete}
       onClose={() => setConfirmId(null)}
     />
+    </>
   );
 }

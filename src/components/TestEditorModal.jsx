@@ -103,6 +103,7 @@ export default function TestEditorModal({ open, onClose }) {
   };
 
   return (
+    <>
     <AnimatePresence>
       {open && (
         <motion.div
@@ -318,5 +319,6 @@ export default function TestEditorModal({ open, onClose }) {
       onConfirm={runConfirm}
       onClose={() => setConfirm(null)}
     />
+    </>
   );
 }
